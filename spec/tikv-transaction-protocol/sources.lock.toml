@@ -1,0 +1,41 @@
+schema_version = 1
+baseline = "classic-master"
+
+# The source repositories are intentionally not Git submodules. Refreshing this
+# file is an explicit model-baseline change and must update the model/code map
+# and coverage ledger.
+
+[repositories.client_go]
+url = "https://github.com/tikv/client-go.git"
+branch = "master"
+revision = "3d4b3eae46523d676a070e7728c31e7050a603df"
+commit_date = "2026-07-16"
+kvproto_revision = "b41e86365ce0e0fba482005c0dfa5e2ca967d74c"
+
+[repositories.tikv]
+url = "https://github.com/tikv/tikv.git"
+branch = "master"
+revision = "446ad02ccb3096eb9b6f7ed2d85c73db3b0ab803"
+commit_date = "2026-07-17"
+kvproto_revision = "a15c348f8713e5c492b6dfb41224c464b5824979"
+
+[repositories.kvproto]
+url = "https://github.com/pingcap/kvproto.git"
+branch = "master"
+# Canonical transaction wire schema for this baseline. This is the revision
+# consumed by the pinned client-go commit.
+revision = "b41e86365ce0e0fba482005c0dfa5e2ca967d74c"
+commit_date = "2026-06-22"
+
+[compatibility.transaction_wire_schema]
+path = "proto/kvrpcpb.proto"
+client_go_revision = "b41e86365ce0e0fba482005c0dfa5e2ca967d74c"
+tikv_revision = "a15c348f8713e5c492b6dfb41224c464b5824979"
+status = "identical"
+
+[tools.quint]
+package = "@informalsystems/quint"
+version = "0.29.1"
+
+[tools.apalache]
+version = "0.51.1"
