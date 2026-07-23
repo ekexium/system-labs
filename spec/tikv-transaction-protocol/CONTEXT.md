@@ -24,6 +24,19 @@ _Avoid_: primary region, first batch
 Any transaction key other than its Primary.
 _Avoid_: follower, replica
 
+**Recovery Evidence**:
+Lock and write records, status responses, and resolver-local copies of those
+responses used to determine a Transaction Decision. An observational decision
+cache is not Recovery Evidence.
+_Avoid_: target coordinator state, ghost decision oracle
+
+**Resolved-Lock Bypass**:
+A Snapshot Read exemption for a transaction proven not to have a visible
+version at that read timestamp, including rollback or a commit constrained
+after the snapshot. It does not mean every physical lock has been removed and
+is distinct from access through a committed lock whose version is visible.
+_Avoid_: resolved transaction, lock cleanup
+
 **Snapshot Read**:
 A read that selects committed versions relative to one read timestamp.
 _Avoid_: latest read, linearizable read

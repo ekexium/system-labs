@@ -1,0 +1,7 @@
+node_modules/
+.quint/
+.apalache/
+_apalache-out/
+build/
+*.itf.json
+*.trace.json

@@ -39,3 +39,5 @@ version = "0.29.1"
 
 [tools.apalache]
 version = "0.51.1"
+archive = "apalache.tgz"
+sha256 = "a67c9976235a4f7ceaad9d95ceada5b218bd6992d374fd2b2023d27f66bc8c8c"

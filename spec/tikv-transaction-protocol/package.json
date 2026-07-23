@@ -1,0 +1,23 @@
+{
+  "name": "tikv-transaction-protocol-model",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Executable Quint model of the classic client-go and TiKV transaction protocol",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate:sources": "python3 scripts/validate_sources.py --online",
+    "validate:sources:offline": "python3 scripts/validate_sources.py",
+    "typecheck": "python3 scripts/typecheck_model.py",
+    "test": "quint test quint/foundationTests.qnt --main foundationTests --max-samples 1 && quint test quint/mvccTests.qnt --main mvccTests --max-samples 1 && quint test quint/coordinatorTests.qnt --main coordinatorTests --max-samples 1 && quint test quint/workloadTests.qnt --main workloadTests --max-samples 1",
+    "simulate": "python3 scripts/simulate_profiles.py",
+    "verify": "python3 scripts/verify_profiles.py --tier deep",
+    "verify:smoke": "python3 scripts/verify_profiles.py --tier smoke",
+    "check": "npm run validate:sources:offline && npm run typecheck && npm test && npm run simulate",
+    "release": "npm run validate:sources && npm run check && npm run verify"
+  },
+  "devDependencies": {
+    "@informalsystems/quint": "0.29.1"
+  }
+}

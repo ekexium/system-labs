@@ -1,6 +1,13 @@
 # TiKV Transaction Protocol Quint Model Plan
 
-Status: accepted planning baseline. Implementation has not started.
+Status: first-release implementation complete. The pinned `npm run release`
+gate passed on 2026-07-22: source and dependency validation, 27 executable
+entry-point typechecks, 92 deterministic scenarios, ten required-witness
+simulations, and ten Apalache profiles.
+
+Claims remain bounded by each Check Profile and conditional on EngineV0. The
+model does not claim whole-history Snapshot Isolation verification; that
+checker remains a deferred refinement.
 
 ## Goal
 
@@ -54,6 +61,61 @@ The core is divided by semantic responsibility:
 
 Intermediate implementation commits may cover only part of the protocol, but they remain drafts and must not be presented as a complete model.
 
+### Behavior-Preserving Abstractions
+
+The model is a bug-finding abstraction, not an idealized implementation. For
+every correctness-visible production execution within scope, projecting away
+excluded lower-layer detail must leave an execution admitted by the shared
+protocol core.
+
+An abstraction is acceptable only when all of the following hold:
+
+- a server transition depends only on its request, EngineV0 state, and any
+  explicitly modeled server-local cache; coordinator state, property state, and
+  ghost transaction decisions are not semantic inputs;
+- a client transition depends only on its local state and received message
+  contents; it may not inspect another transaction's coordinator or current
+  engine state;
+- fields or branches may be merged only when they have the same persistent
+  effects, recovery meaning, and client-visible outcome in the pinned baseline;
+- auxiliary decision and history variables are observational: protocol actions
+  may update them, but may not consult them to choose production behavior;
+- nondeterminism may over-approximate an omitted implementation choice, but it
+  must retain every production branch and must not bypass the lock, write,
+  retry, or recovery evidence that an independent safety property observes.
+
+Known historical correctness bugs in covered code paths are detector
+calibrations. For each such bug, either a faulty local semantic variant must
+produce a directed counterexample to an independent property, or the relevant
+behavior must be listed as an explicit exclusion. A passing scenario that only
+asserts the modeled implementation chose the fixed branch is not detector
+calibration.
+
+The 2026-07 semantic audit established nine first-release requirements:
+
+1. preserve all three per-mutation `PessimisticAction` values, defer
+   non-locking constraint checks to prewrite, and retain the server-observed
+   retry flag instead of reducing these cases to one boolean;
+2. make `CheckTxnStatus` use local MVCC evidence, primary verification, and the
+   stale force-lock check rather than a global transaction-decision oracle;
+3. represent protected, collapsible, and overlapped rollback evidence,
+   including rollback timestamps carried by an overlapping async lock;
+4. copy `LockInfo` into resolver-local state, scan the configured keyspace for
+   ordinary recovery, and record only regions whose resolution responses
+   completed instead of reading target-coordinator progress;
+5. distinguish exact-key lite resolution from a transaction-wide resolved-lock
+   bypass, especially for committed versions visible to the reader;
+6. allow best-effort pessimistic statement rollback to finish locally while
+   rollback RPCs remain lost, delayed, or in flight;
+7. keep physical active locks authoritative for wait/wake behavior even when an
+   observational transaction decision is already settled;
+8. issue globally unique start timestamps and keep physical clock advancement
+   independent from logical TSO issuance;
+9. separate observational decision tracking from production guards, retain
+   immutable accepted-mutation history, and add storage-based detectors for
+   recreated committed locks, missing committed mutations, rollback encoding,
+   and committed writes that disagree with transaction intent.
+
 ### EngineV0
 
 EngineV0 has a fixed set of regions and a fixed key-to-region mapping. A command batch within one region applies atomically and durably or is rejected without effect. The engine never makes an entire cross-region transaction atomic.
@@ -66,15 +128,25 @@ A TiKV transaction command is one atomic server action under EngineV0. Client se
 
 ### Timestamp and TTL
 
-`Timestamp` and `clock` are integers. TSO issuance returns strictly increasing timestamps. Time advancement and timestamp issuance advance the same abstract ordering domain.
+`PhysicalTime`, timestamp physical components, timestamp logical components, and
+TTL values are integers over small bounded domains. A `Timestamp` is an ordered
+pair of physical and logical components, matching the ordering of production
+TSO values without depending on their bit encoding.
+
+TSO issuance returns strictly increasing timestamps. Multiple timestamps may be
+issued at one `PhysicalTime` by increasing the logical component. Explicit time
+advancement increases `PhysicalTime`; the next issued timestamp uses that newer
+physical component. TSO issuance does not itself advance physical time.
 
 TTL expiration preserves the production comparison shape with scaled values:
 
 ```text
-lock.ts + lock.ttl < currentTS
+lock.startTS.physical + lock.ttl < currentTS.physical
 ```
 
-`callerStartTS` remains distinct from `currentTS`. TTL values come from a small bounded set rather than production millisecond constants. `TTL = 0` retains its special unconditional-resolution meaning.
+`callerStartTS` remains distinct from `currentTS`. TTL values come from a small
+bounded set rather than production millisecond constants. `TTL = 0` retains its
+special unconditional-resolution meaning.
 
 ### NetworkV0
 
