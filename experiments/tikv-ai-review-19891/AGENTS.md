@@ -14,7 +14,7 @@ This repository defines a controlled AI-review benchmark for TiKV issue #19891.
 - The authoritative test version is the full Git commit SHA of the containing `system-labs` repository.
 - Scope dirty checks, patches, staging, and experiment operations to `experiments/tikv-ai-review-19891/`. Never touch or include unrelated monorepo changes.
 - Never hide a dirty experiment subtree. Record its dirty flag, full patch, and patch SHA-256 in run artifacts.
-- Record the exact Docker image digest, agent/SDK versions, model ID, thinking level, prompt hash, and case hash for every run.
+- Record the exact local Docker image ID and RootFS layer digests, plus any published registry digest, agent/SDK versions, model ID, thinking level, prompt hash, and case hash for every run.
 - Do not overwrite frozen prompts, case definitions, answer keys, run artifacts, or Judge outputs. Add a new version/revision instead.
 - Do not aggregate results across control-repo commits unless a human explicitly accepts that comparison.
 - Preserve Git history/tags when moving this project; otherwise retain a Git bundle.
@@ -49,7 +49,7 @@ This repository defines a controlled AI-review benchmark for TiKV issue #19891.
 
 - Keep the Dockerfile, build scripts, dependency locks, and image metadata in Git.
 - Build two fixed final images: `commit-review` and `range-review`, sharing common layers.
-- Publish formal case images to the designated public Docker Hub repository and record immutable digests.
+- Keep revision-specific local image tags immutable. Registry publication is optional; if an image is published, record its immutable registry digest.
 - Never bake authentication credentials into an image.
 - Put every generated run and Judge artifact under Git-ignored `artifacts/<run_id>/`. The harness must never modify Git-tracked files or maintain a Git-tracked run index.
 - Commit benchmark definitions, source, configuration, and documentation only. Any later curated report is a deliberate human-authored change outside harness execution.

@@ -1,0 +1,56 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const COMMIT = "5a4166e29d2fae21cefe645d2bd7dcf1226c9d41";
+const V856 = "74a92daaed2c91b11c6253593e471cd725a7b3d4";
+const BASE_DIGEST = "sha256:da81deb96d49fc84c9813bc4f16dfdb1d4d7e3671b74cd54fd944428f1444afe";
+
+async function text(path: string): Promise<string> {
+  return readFile(path, "utf8");
+}
+
+test("Dockerfile pins the platform inputs and fixed final targets", async () => {
+  const dockerfile = await text("Dockerfile");
+
+  assert.match(dockerfile, new RegExp(`FROM --platform=linux/amd64 node:24\\.15\\.0-bookworm@${BASE_DIGEST} AS system-base`));
+  assert.match(dockerfile, /ARG DEBIAN_SNAPSHOT=20260518T000000Z/);
+  assert.match(dockerfile, /snapshot\.debian\.org\/archive\/debian\/\$\{DEBIAN_SNAPSHOT\}/);
+  assert.match(dockerfile, /apt-indexes\.sha256/);
+  assert.match(dockerfile, /FROM commit-prewarm AS commit-review/);
+  assert.match(dockerfile, /FROM range-prewarm AS range-review/);
+  assert.match(dockerfile, new RegExp(`test "\\$\\(git rev-parse HEAD\\)" = ${COMMIT}`));
+  assert.match(dockerfile, /git checkout v8\.5\.2/);
+  assert.match(dockerfile, new RegExp(`test "\\$\\(git rev-parse HEAD\\)" = ${V856}`));
+});
+
+test("final images default all package managers to offline operation", async () => {
+  const dockerfile = await text("Dockerfile");
+
+  assert.match(dockerfile, /CARGO_NET_OFFLINE=true/);
+  assert.match(dockerfile, /GOPROXY=off/);
+  assert.match(dockerfile, /GOSUMDB=off/);
+  assert.match(dockerfile, /npm_config_offline=true/);
+  assert.match(dockerfile, /ENV CXXFLAGS="-Wno-maybe-uninitialized -Wno-uninitialized"/);
+});
+
+test("the pinned Rust sysroot lock hash agrees across tracked inputs", async () => {
+  const [lock, dockerfile, versions] = await Promise.all([
+    readFile("docker/rust-std-Cargo.lock"),
+    text("Dockerfile"),
+    text("docker/tool-versions.env"),
+  ]);
+  const digest = createHash("sha256").update(lock).digest("hex");
+
+  assert.match(dockerfile, new RegExp(`ARG RUST_STD_LOCK_SHA256=${digest}`));
+  assert.match(versions, new RegExp(`^RUST_STD_LOCK_SHA256=${digest}$`, "m"));
+});
+
+test("Docker build context excludes benchmark controls and answers", async () => {
+  const ignore = await text(".dockerignore");
+
+  for (const excluded of ["AGENTS.md", "EXPERIMENT.md", "judge/", "prompts/", "src/control/", "test/"]) {
+    assert.match(ignore, new RegExp(`^${excluded.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}$`, "m"));
+  }
+});

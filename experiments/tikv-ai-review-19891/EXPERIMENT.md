@@ -19,7 +19,7 @@ Completed and unit-tested without paid model calls:
 - isolated host Judge implementation and `bench judge` artifact path;
 - minimal CLI shell and mock/unit test foundation.
 
-Not yet complete: `bench run`, Docker images/corpus construction, passive network capture, real adapters, real provider conformance, and offline TiKV/Go build verification.
+Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, and ordinary Cargo/Go build and test-compilation prewarming. Not yet complete: `bench run`, passive network capture, real adapters, and real provider conformance.
 
 ## Goal
 
@@ -221,18 +221,31 @@ The image contains:
 
 Do not use `sccache` or any remote compiler cache. Prewarm with ordinary project build/test-compilation commands and retain the normal build directories in the image, matching a developer workspace that has already been compiled. Docker image layers provide the immutable seed; each container's copy-on-write layer makes the build directories privately writable. Cache-generation commands and hashes must be recorded. No root-cause-specific tests, fixes, or generated artifacts may enter the cache.
 
+The implemented dependency and prewarm pipeline is:
+
+- Materialize and sanitize all 24 repositories independently for each case, retaining only the manifest-selected ancestor-object union and then removing remotes, auxiliary refs, reflogs, worktrees, replace refs, and unreachable objects.
+- Run `cargo vendor --locked --versioned-dirs` for every distinct TiKV endpoint lockfile. Vendor trees and Cargo homes are keyed by the SHA-256 of `Cargo.lock`; `/usr/local/bin/cargo` dispatches to the matching offline configuration for the current checkout. This prevents the two range endpoints' different Git sources from colliding.
+- Vendor `rust-src` dependencies needed by TiKV's `-Z build-std` configuration using the Rust `89e2160c4ca5808657ed55392620ed1dbbce78d1` sysroot lockfile, whose tracked SHA-256 is `ec8984c239dbb7b3156a8039ccdcf8f92e26dcdef260dc6394c03dbb4ae02172`.
+- Preserve rust-rocksdb's required monorepo-relative RocksDB and Titan source layout while removing embedded Git metadata. Remove registry/Git download caches after vendoring.
+- Populate a case-private Go module cache with `go mod download all` at every applicable manifest checkout, then remove its VCS cache. Set Cargo, Go, and npm to offline mode in final images.
+- At each TiKV endpoint run ordinary `make build` and `COMMAND="./scripts/test --no-run" make run`; compile client-go with `go test -run '^$' ./...`. The range image prewarms v8.5.2 first and v8.5.6 second, ending at a clean v8.5.6 checkout.
+- Use `CXXFLAGS="-Wno-maybe-uninitialized -Wno-uninitialized"` to suppress only GCC 12's known AVX512 xxHash intrinsic false positives; project `-Werror` remains effective for other warnings.
+
+The final image records the exact Debian package inventory, tool versions, downloaded-input checksums, and prewarm commands under `/opt/benchmark-metadata`. The package install list is frozen in the Dockerfile, the base image is digest-pinned, and apt is fixed to Debian's signed `20260518T000000Z` snapshots. The image retains the snapshot identifier, apt sources, package-index checksums, and complete resolved `dpkg-packages.tsv` inventory.
+
+Validation is performed with `--network none`: Cargo resolves every endpoint offline, client-go resolves and test-compiles offline, a clean container can edit `components/engine_rocks/src/lib.rs`, rebuild TiKV, compile `engine_rocks` tests, and enumerate those tests. Final checks also verify the intended endpoint, UID/GID ownership, clean Git state, absent remotes/forbidden refs/unreachable objects, absent embedded `.git` directories in vendor data, and absence of control documents and corpus build inputs.
+
 The Docker build may access the network to obtain pinned inputs. Trial containers retain ordinary outbound networking; no proxy or firewall blocks shell-initiated access. During the main task, a host-side passive recorder captures destination IP/port plus observable DNS names and TLS SNI hostnames, and classifies destinations outside the selected provider's model/auth domains as unexpected egress. HTTPS paths and payloads are not visible without decryption. Package managers are configured offline by default, and WebSearch, FetchURL, MCP, and equivalent external tools are disabled, but an agent can technically override local settings or issue its own network command. Such access is detected rather than prevented.
 
-### Image publication
+### Image retention and optional publication
 
-- Publish both case images to the public Docker Hub repository `ekexium/tikv-ai-review-19891`.
-- Use distinct, non-overwritten tags `commit-review-<full-test-revision>` and `range-review-<full-test-revision>`.
-- Formal references use immutable image digests, not `latest`.
-- Record the full Docker Hub reference and digest in every run artifact.
-- OCI archive export is optional, not required.
+- Local execution is authoritative and does not require a registry upload.
+- Use distinct, non-overwritten local tags `commit-review-<full-test-revision>` and `range-review-<full-test-revision>`.
+- Record the content-addressed local Docker image ID and ordered RootFS layer digests in every run artifact.
+- Never overwrite or rebuild an existing revision tag with different content; fail on a conflicting tag.
+- Registry publication and OCI archive export are optional. If published, use the public Docker Hub repository `ekexium/tikv-ai-review-19891`, never overwrite a revision tag, and additionally record the immutable registry manifest digest.
+- Never use `latest` for result provenance.
 - Never bake credentials, answer keys, customer data, `EXPERIMENT.md`, or the control-repo `AGENTS.md` into a trial image.
-
-The Docker Hub namespace/repository is frozen as `ekexium/tikv-ai-review-19891`.
 
 ## Harness architecture
 
@@ -268,13 +281,13 @@ There is no formal/dev run mode. Every invocation records facts without deciding
 - containing `system-labs` repository commit;
 - dirty flag scoped only to `experiments/tikv-ai-review-19891/`;
 - complete experiment-subtree dirty patch and its hash when applicable;
-- image digest;
+- local image ID and RootFS layer digests, plus a registry digest when published;
 - resolved model/agent configuration.
 
 ## Test version and comparison
 
 - The authoritative test version is the full Git commit SHA of the containing `system-labs` repository.
-- Every run records the commit SHA and image digest.
+- Every run records the commit SHA, local image ID, and RootFS layer digests; a published registry digest is recorded when available.
 - A dirty worktree is additionally represented by the saved patch and its SHA-256.
 - Results from different control-repo commits are not directly comparable by default.
 - Frozen prompts, cases, answer keys, run artifacts, and Judge outputs are append-only; never overwrite them.
@@ -495,12 +508,12 @@ Return exactly one JSON object with this schema:
 {"score": <integer from 0 through 4>, "explanation": "<one concise paragraph applying the rubric>"}
 ```
 
-## Docker Hub
+## Local images and optional Docker Hub publication
 
-- Use the public Docker Hub repository `ekexium/tikv-ai-review-19891`.
-- Keep both case images in that repository under separate immutable tags so layers can be shared.
-- Record and run by digest.
-- Do not use or overwrite `latest` for formal result provenance.
+- Formal trials may run directly from revision-specific local images without uploading them.
+- Local provenance consists of the immutable image ID and ordered RootFS layer digests.
+- The optional public repository remains `ekexium/tikv-ai-review-19891`; if used, keep both cases under separate immutable revision tags and record the registry manifest digest.
+- Do not use or overwrite `latest` for result provenance.
 
 ## Confirmed design principles
 
@@ -512,10 +525,8 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Define exact offline-vendor and ordinary Cargo/Go prewarm commands, features, and profiles; verify offline edit/build/test workflows.
-2. Freeze the exact OS/C/C++/protobuf/Go build package list and checksums; the base-image digest is resolved.
-3. Implement and validate minimal `network.ndjson` capture/classification, expected model/auth domains, minimal per-agent auth staging, OAuth refresh behavior, and credential redaction tests.
-4. Implement the frozen staged adapter conformance fixture and success checks, including real provider acceptance of Kimi K3 `high` and `max`.
+1. Implement and validate minimal `network.ndjson` capture/classification, expected model/auth domains, minimal per-agent auth staging, OAuth refresh behavior, and credential redaction tests.
+2. Implement the frozen staged adapter conformance fixture and success checks, including real provider acceptance of Kimi K3 `high` and `max`.
 
 ## Decision-update rule
 

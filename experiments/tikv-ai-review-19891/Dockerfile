@@ -1,0 +1,292 @@
+# syntax=docker/dockerfile:1.7
+
+FROM --platform=linux/amd64 node:24.15.0-bookworm@sha256:da81deb96d49fc84c9813bc4f16dfdb1d4d7e3671b74cd54fd944428f1444afe AS system-base
+
+ARG DEBIAN_SNAPSHOT=20260518T000000Z
+ARG RUSTUP_VERSION=1.28.2
+ARG RUSTUP_SHA256=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c
+ARG RUST_TOOLCHAIN=nightly-2023-12-28
+ARG RUST_STD_LOCK_SHA256=ec8984c239dbb7b3156a8039ccdcf8f92e26dcdef260dc6394c03dbb4ae02172
+ARG GO_PRIMARY_VERSION=1.25.8
+ARG GO_PRIMARY_SHA256=ceb5e041bbc3893846bd1614d76cb4681c91dadee579426cf21a63f2d7e03be6
+ARG GO_LEGACY_VERSION=1.23.6
+ARG GO_LEGACY_SHA256=9379441ea310de000f33a4dc767bd966e72ab2826270e038e78b2c53c2e7802d
+ARG PROTOC_VERSION=3.15.8
+ARG PROTOC_SHA256=b9ff821d2a4f9e9943dc2a13e6a76d99c7472dac46ddd3718a3a4c3b877c044a
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    GOMODCACHE=/opt/gomodcache \
+    GOCACHE=/opt/go-build-cache \
+    GOTOOLCHAIN=local \
+    RUSTUP_MAX_RETRIES=10 \
+    PATH=/usr/local/go/bin:/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+RUN sed -i \
+      -e "s|URIs: http://deb.debian.org/debian-security|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
+      -e "s|URIs: http://deb.debian.org/debian|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
+      /etc/apt/sources.list.d/debian.sources \
+    && printf '%s\n' \
+      'Acquire::Check-Valid-Until "false";' \
+      'Acquire::Retries "8";' \
+      > /etc/apt/apt.conf.d/99benchmark-snapshot \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash-completion \
+        bc \
+        ca-certificates \
+        clang \
+        cmake \
+        curl \
+        dnsutils \
+        fd-find \
+        gdb \
+        git \
+        iproute2 \
+        jq \
+        less \
+        libaio-dev \
+        libcap2-bin \
+        libclang-dev \
+        libdw-dev \
+        libelf-dev \
+        liblz4-dev \
+        libsnappy-dev \
+        libssl-dev \
+        libunwind-dev \
+        libzstd-dev \
+        lldb \
+        lsof \
+        netcat-openbsd \
+        ninja-build \
+        openssh-client \
+        patch \
+        patchelf \
+        perl \
+        pkg-config \
+        procps \
+        psmisc \
+        python3 \
+        python3-venv \
+        ripgrep \
+        rsync \
+        strace \
+        tini \
+        tshark \
+        unzip \
+        xxd \
+        zlib1g-dev \
+    && mkdir -p /opt/benchmark-metadata \
+    && cp /etc/apt/sources.list.d/debian.sources /opt/benchmark-metadata/apt-sources.sources \
+    && printf '%s\n' "${DEBIAN_SNAPSHOT}" > /opt/benchmark-metadata/debian-snapshot.txt \
+    && find /var/lib/apt/lists -maxdepth 1 -type f -print0 \
+      | sort -z \
+      | xargs -0 sha256sum \
+      > /opt/benchmark-metadata/apt-indexes.sha256 \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd
+
+RUN set -eux; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /tmp/go-primary.tar.gz "https://go.dev/dl/go${GO_PRIMARY_VERSION}.linux-amd64.tar.gz"; \
+    echo "${GO_PRIMARY_SHA256}  /tmp/go-primary.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/go; \
+    tar -C /opt/go -xzf /tmp/go-primary.tar.gz; \
+    mv /opt/go/go "/opt/go/${GO_PRIMARY_VERSION}"; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /tmp/go-legacy.tar.gz "https://go.dev/dl/go${GO_LEGACY_VERSION}.linux-amd64.tar.gz"; \
+    echo "${GO_LEGACY_SHA256}  /tmp/go-legacy.tar.gz" | sha256sum -c -; \
+    tar -C /opt/go -xzf /tmp/go-legacy.tar.gz; \
+    mv /opt/go/go "/opt/go/${GO_LEGACY_VERSION}"; \
+    ln -s "/opt/go/${GO_PRIMARY_VERSION}" /usr/local/go; \
+    rm /tmp/go-primary.tar.gz /tmp/go-legacy.tar.gz; \
+    go version; \
+    "/opt/go/${GO_LEGACY_VERSION}/bin/go" version
+
+RUN set -eux; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /tmp/protoc.zip \
+      "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip"; \
+    echo "${PROTOC_SHA256}  /tmp/protoc.zip" | sha256sum -c -; \
+    unzip -q /tmp/protoc.zip -d /usr/local; \
+    chmod 0755 /usr/local/bin/protoc; \
+    chmod -R a+rX /usr/local/include/google/protobuf; \
+    rm /tmp/protoc.zip; \
+    protoc --version
+
+RUN set -eux; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /tmp/rustup-init \
+      "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"; \
+    echo "${RUSTUP_SHA256}  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --default-toolchain none --profile minimal; \
+    rm /tmp/rustup-init; \
+    rustup set auto-self-update disable; \
+    installed=0; \
+    for attempt in 1 2 3 4 5 6 7 8; do \
+      if rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal \
+        --component rustfmt --component clippy --component rust-src --component rust-analyzer; then \
+        installed=1; break; \
+      fi; \
+      sleep "$((attempt * 2))"; \
+    done; \
+    test "${installed}" = 1; \
+    rustup default "${RUST_TOOLCHAIN}"; \
+    rustc --version; \
+    cargo --version; \
+    for tool in cargo cargo-clippy cargo-fmt clippy-driver rust-analyzer rustc rustdoc rustfmt rustup; do \
+      ln -s "/opt/cargo/bin/${tool}" "/usr/local/bin/${tool}"; \
+    done; \
+    ln -s /usr/local/go/bin/go /usr/local/bin/go; \
+    ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+
+FROM system-base AS benchmark-base
+
+COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
+RUN cd /opt/agent-runtime \
+    && npm ci --omit=dev --ignore-scripts \
+    && /opt/agent-runtime/node_modules/.bin/pi --version \
+    && /opt/agent-runtime/node_modules/.bin/codex --version \
+    && /opt/agent-runtime/node_modules/.bin/kimi --version \
+    && ln -s /opt/agent-runtime/node_modules/.bin/pi /usr/local/bin/pi \
+    && ln -s /opt/agent-runtime/node_modules/.bin/codex /usr/local/bin/codex \
+    && ln -s /opt/agent-runtime/node_modules/.bin/kimi /usr/local/bin/kimi
+
+COPY docker/record-system-metadata.sh /usr/local/libexec/record-system-metadata.sh
+
+ENV PATH=/opt/agent-runtime/node_modules/.bin:/usr/local/bin:/usr/local/go/bin:/opt/cargo/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
+    PI_OFFLINE=1 \
+    PI_TELEMETRY=0 \
+    PI_SKIP_VERSION_CHECK=1 \
+    CARGO_NET_OFFLINE=true \
+    GOPROXY=off \
+    GOSUMDB=off \
+    npm_config_offline=true \
+    GIT_TERMINAL_PROMPT=0
+
+RUN sh /usr/local/libexec/record-system-metadata.sh \
+    && chmod -R a+rX /opt/benchmark-metadata \
+    && mkdir -p /opt/gomodcache /opt/go-build-cache /workspace \
+    && chown -R node:node /opt/cargo /opt/rustup /opt/gomodcache /opt/go-build-cache /workspace
+
+FROM benchmark-base AS commit-corpus
+USER root
+COPY scripts/corpus/materialize.py /opt/corpus/materialize.py
+COPY cases/commit-review.corpus.json /opt/corpus/manifest.json
+RUN CARGO_NET_OFFLINE=false GOPROXY=https://proxy.golang.org,direct npm_config_offline=false \
+    python3 /opt/corpus/materialize.py \
+      --manifest /opt/corpus/manifest.json \
+      --workspace /workspace \
+      --jobs 4 \
+    && chown -R node:node /workspace
+
+FROM benchmark-base AS range-corpus
+USER root
+COPY scripts/corpus/materialize.py /opt/corpus/materialize.py
+COPY cases/range-review.corpus.json /opt/corpus/manifest.json
+RUN CARGO_NET_OFFLINE=false GOPROXY=https://proxy.golang.org,direct npm_config_offline=false \
+    python3 /opt/corpus/materialize.py \
+      --manifest /opt/corpus/manifest.json \
+      --workspace /workspace \
+      --jobs 4 \
+    && chown -R node:node /workspace
+
+FROM commit-corpus AS commit-offline-dependencies
+RUN mkdir -p /opt/cargo-vendor && chown node:node /opt/cargo-vendor
+USER node
+COPY --chown=node:node scripts/corpus/prepare-offline-dependencies.py /opt/corpus/prepare-offline-dependencies.py
+COPY --chown=node:node docker/cargo-dispatch.sh /opt/corpus/cargo-dispatch.sh
+COPY --chown=node:node docker/rust-std-Cargo.lock /opt/corpus/rust-std-Cargo.lock
+RUN --mount=type=cache,id=tikv-19891-commit-cargo-download,target=/var/cache/cargo-download,uid=1000,gid=1000 \
+    --mount=type=cache,id=tikv-19891-commit-go-download,target=/var/cache/go-download,uid=1000,gid=1000 \
+    CARGO_NET_OFFLINE=false GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+    sh -c 'echo "$RUST_STD_LOCK_SHA256  /opt/corpus/rust-std-Cargo.lock" | sha256sum -c -' \
+    && python3 /opt/corpus/prepare-offline-dependencies.py \
+      --manifest /opt/corpus/manifest.json \
+      --workspace /workspace \
+      --cargo-vendor /opt/cargo-vendor \
+      --cargo-config /opt/cargo/config.toml \
+      --rust-std-lock /opt/corpus/rust-std-Cargo.lock \
+      --cargo-download-home /var/cache/cargo-download \
+      --go-download-cache /var/cache/go-download \
+      --go-module-cache /opt/gomodcache
+USER root
+RUN rm /usr/local/bin/cargo \
+    && install -m 0755 /opt/corpus/cargo-dispatch.sh /usr/local/bin/cargo \
+    && rm -rf /opt/corpus
+
+FROM range-corpus AS range-offline-dependencies
+RUN mkdir -p /opt/cargo-vendor && chown node:node /opt/cargo-vendor
+USER node
+COPY --chown=node:node scripts/corpus/prepare-offline-dependencies.py /opt/corpus/prepare-offline-dependencies.py
+COPY --chown=node:node docker/cargo-dispatch.sh /opt/corpus/cargo-dispatch.sh
+COPY --chown=node:node docker/rust-std-Cargo.lock /opt/corpus/rust-std-Cargo.lock
+RUN --mount=type=cache,id=tikv-19891-range-cargo-download,target=/var/cache/cargo-download,uid=1000,gid=1000 \
+    --mount=type=cache,id=tikv-19891-range-go-download,target=/var/cache/go-download,uid=1000,gid=1000 \
+    CARGO_NET_OFFLINE=false GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+    sh -c 'echo "$RUST_STD_LOCK_SHA256  /opt/corpus/rust-std-Cargo.lock" | sha256sum -c -' \
+    && python3 /opt/corpus/prepare-offline-dependencies.py \
+      --manifest /opt/corpus/manifest.json \
+      --workspace /workspace \
+      --cargo-vendor /opt/cargo-vendor \
+      --cargo-config /opt/cargo/config.toml \
+      --rust-std-lock /opt/corpus/rust-std-Cargo.lock \
+      --cargo-download-home /var/cache/cargo-download \
+      --go-download-cache /var/cache/go-download \
+      --go-module-cache /opt/gomodcache
+USER root
+RUN rm /usr/local/bin/cargo \
+    && install -m 0755 /opt/corpus/cargo-dispatch.sh /usr/local/bin/cargo \
+    && rm -rf /opt/corpus
+
+FROM commit-offline-dependencies AS commit-prewarm
+ENV CXXFLAGS="-Wno-maybe-uninitialized -Wno-uninitialized"
+USER node
+WORKDIR /workspace/tikv
+RUN make build
+RUN COMMAND="./scripts/test --no-run" make run
+RUN cd /workspace/client-go && go test -run '^$' ./...
+RUN git reflog expire --expire=now --expire-unreachable=now --all \
+    && git worktree prune --expire=now \
+    && test "$(git rev-parse HEAD)" = 5a4166e29d2fae21cefe645d2bd7dcf1226c9d41 \
+    && test -z "$(git status --porcelain=v1)"
+USER root
+RUN printf '%s\n' \
+      'CXXFLAGS=-Wno-maybe-uninitialized -Wno-uninitialized' \
+      'make build' \
+      'COMMAND="./scripts/test --no-run" make run' \
+      "(cd /workspace/client-go && go test -run '^$' ./...)" \
+      > /opt/benchmark-metadata/prewarm-commands.txt
+
+FROM range-offline-dependencies AS range-prewarm
+ENV CXXFLAGS="-Wno-maybe-uninitialized -Wno-uninitialized"
+USER node
+WORKDIR /workspace/tikv
+RUN git checkout --quiet v8.5.2 && make build
+RUN COMMAND="./scripts/test --no-run" make run
+RUN git checkout --quiet v8.5.6 && make build
+RUN COMMAND="./scripts/test --no-run" make run
+RUN cd /workspace/client-go && go test -run '^$' ./...
+RUN git reflog expire --expire=now --expire-unreachable=now --all \
+    && git worktree prune --expire=now \
+    && test "$(git rev-parse HEAD)" = 74a92daaed2c91b11c6253593e471cd725a7b3d4 \
+    && test -z "$(git status --porcelain=v1)"
+USER root
+RUN printf '%s\n' \
+      'CXXFLAGS=-Wno-maybe-uninitialized -Wno-uninitialized' \
+      'git checkout v8.5.2 && make build' \
+      'COMMAND="./scripts/test --no-run" make run' \
+      'git checkout v8.5.6 && make build' \
+      'COMMAND="./scripts/test --no-run" make run' \
+      "(cd /workspace/client-go && go test -run '^$' ./...)" \
+      > /opt/benchmark-metadata/prewarm-commands.txt
+
+FROM commit-prewarm AS commit-review
+USER node
+WORKDIR /workspace/tikv
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bash"]
+
+FROM range-prewarm AS range-review
+USER node
+WORKDIR /workspace/tikv
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bash"]
