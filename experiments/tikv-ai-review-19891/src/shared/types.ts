@@ -1,0 +1,47 @@
+export type CaseId = 'commit-review' | 'range-review';
+
+export type PromptId =
+  | 'commit-review-v1'
+  | 'range-blind-v1'
+  | 'range-symptom-v1'
+  | 'range-stale-snapshot-v1';
+
+export type AgentId =
+  | 'codex-gpt-5.6-sol'
+  | 'pi-gpt-5.6-sol'
+  | 'pi-deepseek-v4-flash'
+  | 'kimi-code-normal-k3'
+  | 'kimi-code-swarm-k3';
+
+export type ThinkingLevel = 'high' | 'max' | 'ultra';
+
+export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm';
+
+export interface AgentDefinition {
+  readonly id: AgentId;
+  readonly adapter: AdapterKind;
+  readonly model: string;
+  readonly supportedThinking: readonly ThinkingLevel[];
+}
+
+export interface PromptDefinition {
+  readonly id: PromptId;
+  readonly caseId: CaseId;
+  readonly file: string;
+}
+
+export interface TrialSelection {
+  readonly caseId: CaseId;
+  readonly promptId: PromptId;
+  readonly agentId: AgentId;
+  readonly thinking: ThinkingLevel;
+  readonly prompt: string;
+  readonly promptSha256: string;
+  readonly agent: AgentDefinition;
+  readonly imageTarget: CaseId;
+}
+
+export interface JudgeOutput {
+  readonly score: number;
+  readonly explanation: string;
+}

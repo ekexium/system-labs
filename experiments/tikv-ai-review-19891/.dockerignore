@@ -1,0 +1,31 @@
+# Deny the control repository by default. Re-include only files explicitly
+# required to build the neutral trial worker and fixed case images.
+**
+!Dockerfile
+!.dockerignore
+!docker/
+!docker/**
+!src/
+!src/shared/
+!src/shared/**
+!src/worker/
+!src/worker/**
+!cases/
+!cases/**
+!scripts/
+!scripts/corpus/
+!scripts/corpus/**
+
+# Explicit control-only defense in depth.
+AGENTS.md
+EXPERIMENT.md
+judge/
+prompts/
+src/control/
+test/
+artifacts/
+.git/
+node_modules/
+dist/
+.env
+.env.*

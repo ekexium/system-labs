@@ -1,0 +1,29 @@
+{
+  "name": "tikv-ai-review-19891",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fixed clean-room AI review benchmark for TiKV issue #19891",
+  "engines": {
+    "node": "24.15.0"
+  },
+  "packageManager": "npm@11.12.1",
+  "bin": {
+    "bench": "dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench": "node dist/src/cli.js"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "0.83.0",
+    "@moonshot-ai/kimi-code": "0.31.1",
+    "@openai/codex": "0.146.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "typescript": "6.0.2"
+  }
+}

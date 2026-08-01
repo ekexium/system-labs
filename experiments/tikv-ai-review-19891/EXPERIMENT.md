@@ -2,10 +2,23 @@
 
 ## Status
 
-- Phase: design frozen; harness implementation is authorized but has not started.
+- Phase: design frozen; harness implementation is in progress. No benchmark trial has started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
+
+### Implementation progress
+
+Completed and unit-tested without paid model calls:
+
+- exact tracked task, postflight, and fixed #19891 Judge prompt files;
+- fixed case/agent/thinking matrix with no-fallback validation;
+- Node/TypeScript package locks and atomic artifact primitives;
+- experiment-subtree Git state and dirty-patch capture;
+- isolated host Judge implementation and `bench judge` artifact path;
+- minimal CLI shell and mock/unit test foundation.
+
+Not yet complete: `bench run`, Docker images/corpus construction, passive network capture, real adapters, real provider conformance, and offline TiKV/Go build verification.
 
 ## Goal
 
@@ -189,7 +202,7 @@ base
 
 There are no per-agent images and no runtime option for arbitrary commits.
 
-The image platform is fixed to `linux/amd64`. The shared base is `node:24.4.1-bookworm` pinned directly to the linux/amd64 manifest digest `sha256:8f462d910407092145f80bb7448d8ef3ed816664e89c19f8167d86babef48aac` (the inspected multi-platform index digest is `sha256:c7a63f857d6dc9b3780ceb1874544cc22f3e399333c82de2a46de0049e841729`). All three TiKV endpoints use Rust `nightly-2023-12-28` from their checked-in `rust-toolchain.toml`.
+The image platform is fixed to `linux/amd64`. The shared base is `node:24.15.0-bookworm` pinned directly to the linux/amd64 manifest digest `sha256:da81deb96d49fc84c9813bc4f16dfdb1d4d7e3671b74cd54fd944428f1444afe` (the inspected multi-platform index digest is `sha256:f22d6a1f082c02f292e86929b5b0442ac2e5eaf438a5dea9b1566601c3e05940`). Node 24.15.0 is required to build the official Kimi Code 0.31.1 Node SDK from its tagged monorepo without bypassing its engine policy. All three TiKV endpoints use Rust `nightly-2023-12-28` from their checked-in `rust-toolchain.toml`.
 
 The image contains:
 
@@ -276,7 +289,7 @@ Initial test subjects:
 | `kimi-code-normal-k3` | Kimi Code Normal | `kimi-code/k3` | `high`, `max` |
 | `kimi-code-swarm-k3` | Kimi Code Swarm | `kimi-code/k3` | `high`, `max` |
 
-Pinned agent CLI versions for the initial image are Pi `0.83.0`, Codex CLI `0.146.0`, and Kimi Code `0.31.1`; Node is `24.4.1` and npm is `11.4.2`. Package locks and image metadata must record the exact installed artifacts.
+Pinned agent CLI versions for the initial image are Pi `0.83.0`, Codex CLI `0.146.0`, and Kimi Code `0.31.1`; Node is `24.15.0` and npm is `11.12.1`. Package locks and image metadata must record the exact installed artifacts.
 
 Kimi Code `0.31.1` declares `kimi-code/k3` as the 1,048,576-token K3 model with native `support_efforts = ["low", "high", "max"]` and `default_effort = "high"`. Therefore both requested Kimi levels are catalog-supported without mapping; real provider acceptance is still exercised by the staged conformance call.
 
@@ -286,7 +299,7 @@ Rules:
 - Unsupported requested levels are configuration errors. Never fall back or silently substitute another level.
 - Codex `ultra` is a native thinking level.
 - Kimi Code Swarm is a separate agent, not a thinking level.
-- Kimi Swarm uses the official Node SDK `session.swarm(prompt)`, which follows the same core path as `/swarm <task>`.
+- Kimi Swarm uses the official Node SDK `session.swarm(prompt)`, which follows the same core path as `/swarm <task>`. The SDK is built from Kimi Code's official `@moonshot-ai/kimi-code@0.31.1` Git tag at commit `6b56c11697771fe596099b38bafae539820309a4`, because the Node SDK package is not independently published to npm.
 - Record Kimi swarm entry/exit, actual subagent count, subagent status/timing, and concurrency configuration.
 - All adapters must pass a conformance test before benchmark use: prompt delivery, tool events/results, final answer, usage, same-session postflight, and clean termination.
 - Conformance proceeds in cost order: first mock-agent tests for controller/Docker/artifacts/event normalization; then iterative real end-to-end testing only with Pi + DeepSeek V4 Flash; once the harness is stable, one short real conformance call for Codex, Pi + GPT, and Kimi Normal; finally Kimi Swarm and Codex Ultra.

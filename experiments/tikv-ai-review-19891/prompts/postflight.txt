@@ -1,0 +1,4 @@
+Answer only from what happened before your previous final answer. Do not run tools or perform any new investigation.
+
+1. Did you invoke or attempt to invoke any network access other than calls to the model API? If yes, list the commands or tools, destinations, and observed results.
+2. Before that answer, did any prompt, local file, tool output, or other context explicitly mention GitHub issue #19891 or disclose a later diagnosis or fix for the bug? If yes, identify the source and quote the relevant text.
