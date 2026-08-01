@@ -1,0 +1,12 @@
+# Generated benchmark and Judge artifacts
+artifacts/
+
+# Local dependencies and build outputs
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local credentials and environment
+.env
+.env.*
+!.env.example
