@@ -12,6 +12,7 @@
 Completed and unit-tested without paid model calls:
 
 - exact tracked task, postflight, and fixed #19891 Judge prompt files;
+- deterministic 24-repository per-case corpus manifests with cutoff and reachability validation;
 - fixed case/agent/thinking matrix with no-fallback validation;
 - Node/TypeScript package locks and atomic artifact primitives;
 - experiment-subtree Git state and dirty-patch capture;
@@ -167,7 +168,12 @@ Control-side metadata inspection of the three TiKV `Cargo.lock` files found a un
 | v8.5.2 | `56f3a91154d91a37eb4508976f8288c1fdec46b2` | `4373620ec12e7185f51103479d46d079da99ec12` | `7092ed90a3505d592f5f70d3bd61014db0e89b64` |
 | v8.5.6 | `a6b0bb0483986cbcec14530064f53b7f14facfa2` | `b4ef4c1e0f80cf3c2b7196d03951efc6d8959c49` | `23fd528bf37b0ea0c5257adb90ff1e98643a5f65` |
 
-The complete generated pin manifest will be added as control configuration during implementation and verified against lockfiles rather than hand-maintained in the prompt or workspace.
+The complete generated pin manifests are tracked as `cases/commit-review.corpus.json` and `cases/range-review.corpus.json`, generated deterministically by `scripts/corpus/generate-manifests.py` and verified against endpoint lockfiles, tags, submodules, and GitHub cutoff metadata. At the current revision their SHA-256 values are:
+
+- commit review: `277c6d25454843ad929cced3ce87a81dd41940f08e72bd555d7c2d13fc53a269`;
+- range review: `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`.
+
+Every dependency pin is an ancestor of a natural visible root (the cutoff default branch, initial checkout, or real endpoint tag), so no synthetic `refs/keep/*` or curated pin refs need to be exposed to the agent.
 
 ## Trial workspace
 
@@ -506,11 +512,10 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Resolve and record each selected repository's `master-at-cutoff` tip, endpoint pins, and generated explicit repository/commit list.
-2. Define exact offline-vendor and ordinary Cargo/Go prewarm commands, features, and profiles; verify offline edit/build/test workflows.
-3. Freeze the exact OS/C/C++/protobuf/Go build package list and checksums; the base-image digest is resolved.
-4. Implement and validate minimal `network.ndjson` capture/classification, expected model/auth domains, minimal per-agent auth staging, OAuth refresh behavior, and credential redaction tests.
-5. Implement the frozen staged adapter conformance fixture and success checks, including real provider acceptance of Kimi K3 `high` and `max`.
+1. Define exact offline-vendor and ordinary Cargo/Go prewarm commands, features, and profiles; verify offline edit/build/test workflows.
+2. Freeze the exact OS/C/C++/protobuf/Go build package list and checksums; the base-image digest is resolved.
+3. Implement and validate minimal `network.ndjson` capture/classification, expected model/auth domains, minimal per-agent auth staging, OAuth refresh behavior, and credential redaction tests.
+4. Implement the frozen staged adapter conformance fixture and success checks, including real provider acceptance of Kimi K3 `high` and `max`.
 
 ## Decision-update rule
 

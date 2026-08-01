@@ -5,6 +5,8 @@ artifacts/
 node_modules/
 dist/
 *.tsbuildinfo
+__pycache__/
+*.pyc
 
 # Local credentials and environment
 .env

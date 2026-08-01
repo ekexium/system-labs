@@ -1,0 +1,388 @@
+{
+  "case_id": "commit-review",
+  "cutoff": "2025-02-10T03:36:49Z",
+  "generation_inputs": {
+    "history_policy": "default branch at cutoff plus endpoint and pinned-dependency ancestors",
+    "tikv_cargo_lock_sha256": {
+      "commit-review": "c5c6693221e70b2f9103db316eae6c81fb9c52ad0a9b8bb400610a86372595ab"
+    }
+  },
+  "repositories": [
+    {
+      "allowed_roots": [
+        "258e68e813aa1af3a9817ce87630e2ec638851cd",
+        "ad14807ace91bb14df6dfd5f1250c15761a63bd9"
+      ],
+      "clone_url": "https://github.com/pingcap/kvproto.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "ad14807ace91bb14df6dfd5f1250c15761a63bd9",
+      "endpoints": {},
+      "github": "pingcap/kvproto",
+      "initial_checkout": "258e68e813aa1af3a9817ce87630e2ec638851cd",
+      "name": "kvproto",
+      "pinned_dependency_commits": [
+        "258e68e813aa1af3a9817ce87630e2ec638851cd"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "6d445fe5ff4e99621a800be0f2c54dc96f056bac",
+        "a5421213fbfbbe03ae776006db316671017e3ace"
+      ],
+      "clone_url": "https://github.com/pingcap/rust-protobuf.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "a5421213fbfbbe03ae776006db316671017e3ace",
+      "endpoints": {},
+      "github": "pingcap/rust-protobuf",
+      "initial_checkout": "6d445fe5ff4e99621a800be0f2c54dc96f056bac",
+      "name": "rust-protobuf",
+      "pinned_dependency_commits": [
+        "6d445fe5ff4e99621a800be0f2c54dc96f056bac"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "d7a8b679ad730794a46086f387c510e9d67cc692"
+      ],
+      "clone_url": "https://github.com/pingcap/tidb.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "d7a8b679ad730794a46086f387c510e9d67cc692",
+      "endpoints": {},
+      "github": "pingcap/tidb",
+      "initial_checkout": "d7a8b679ad730794a46086f387c510e9d67cc692",
+      "name": "tidb",
+      "pinned_dependency_commits": []
+    },
+    {
+      "allowed_roots": [
+        "07c1d4cf43236a98d6299afbe864b628b52c0eae",
+        "cf70966bef25e205cb845c19265301542d1238d1"
+      ],
+      "clone_url": "https://github.com/pingcap/tipb.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "07c1d4cf43236a98d6299afbe864b628b52c0eae",
+      "endpoints": {},
+      "github": "pingcap/tipb",
+      "initial_checkout": "cf70966bef25e205cb845c19265301542d1238d1",
+      "name": "tipb",
+      "pinned_dependency_commits": [
+        "cf70966bef25e205cb845c19265301542d1238d1"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "00e6b220342a8b0ec4548071928ade38fd5f691b",
+        "fd56c5a6b4ecda8815c863eb5b12d7b3f0391197"
+      ],
+      "clone_url": "https://github.com/rust-lang/cmake-rs.git",
+      "default_branch": "main",
+      "default_branch_tip_at_cutoff": "fd56c5a6b4ecda8815c863eb5b12d7b3f0391197",
+      "endpoints": {},
+      "github": "rust-lang/cmake-rs",
+      "initial_checkout": "00e6b220342a8b0ec4548071928ade38fd5f691b",
+      "name": "cmake-rs",
+      "pinned_dependency_commits": [
+        "00e6b220342a8b0ec4548071928ade38fd5f691b"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "4e66f73c26abe2ac94b5839185a41cdaa90bf039",
+        "e3dc3e02573e60e70f00418255c417aa80b8e26b"
+      ],
+      "clone_url": "https://github.com/tikv/azure-sdk-for-rust.git",
+      "default_branch": "main",
+      "default_branch_tip_at_cutoff": "4e66f73c26abe2ac94b5839185a41cdaa90bf039",
+      "endpoints": {},
+      "github": "tikv/azure-sdk-for-rust",
+      "initial_checkout": "e3dc3e02573e60e70f00418255c417aa80b8e26b",
+      "name": "azure-sdk-for-rust",
+      "pinned_dependency_commits": [
+        "e3dc3e02573e60e70f00418255c417aa80b8e26b"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "ec9ad0fd70cfe987dc0fa035d47b675dd6d08d87"
+      ],
+      "clone_url": "https://github.com/tikv/client-go.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "ec9ad0fd70cfe987dc0fa035d47b675dd6d08d87",
+      "endpoints": {},
+      "github": "tikv/client-go",
+      "initial_checkout": "ec9ad0fd70cfe987dc0fa035d47b675dd6d08d87",
+      "name": "client-go",
+      "pinned_dependency_commits": []
+    },
+    {
+      "allowed_roots": [
+        "68e0bc5a72a37a78228d80cd98047326559cf43c",
+        "c19edf7f9e942f8a746b8c053a343bfef2387ca6"
+      ],
+      "clone_url": "https://github.com/tikv/encoding_rs.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "c19edf7f9e942f8a746b8c053a343bfef2387ca6",
+      "endpoints": {},
+      "github": "tikv/encoding_rs",
+      "initial_checkout": "68e0bc5a72a37a78228d80cd98047326559cf43c",
+      "name": "encoding_rs",
+      "pinned_dependency_commits": [
+        "68e0bc5a72a37a78228d80cd98047326559cf43c"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "9a340454a8292df025de368fc4b310bb736f382f",
+        "cd503764a19a99d74c1ab424dd13d6bcd093fcae"
+      ],
+      "clone_url": "https://github.com/tikv/fs2-rs.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "9a340454a8292df025de368fc4b310bb736f382f",
+      "endpoints": {},
+      "github": "tikv/fs2-rs",
+      "initial_checkout": "cd503764a19a99d74c1ab424dd13d6bcd093fcae",
+      "name": "fs2-rs",
+      "pinned_dependency_commits": [
+        "cd503764a19a99d74c1ab424dd13d6bcd093fcae"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "c92da836441acbef9322b8b3875fc5207445c101"
+      ],
+      "clone_url": "https://github.com/tikv/pd.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "c92da836441acbef9322b8b3875fc5207445c101",
+      "endpoints": {},
+      "github": "tikv/pd",
+      "initial_checkout": "c92da836441acbef9322b8b3875fc5207445c101",
+      "name": "pd",
+      "pinned_dependency_commits": []
+    },
+    {
+      "allowed_roots": [
+        "7693954bd1dd86eb1709572fd7b62fd5f7ff2ea1"
+      ],
+      "clone_url": "https://github.com/tikv/procinfo-rs.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "7693954bd1dd86eb1709572fd7b62fd5f7ff2ea1",
+      "endpoints": {},
+      "github": "tikv/procinfo-rs",
+      "initial_checkout": "7693954bd1dd86eb1709572fd7b62fd5f7ff2ea1",
+      "name": "procinfo-rs",
+      "pinned_dependency_commits": [
+        "7693954bd1dd86eb1709572fd7b62fd5f7ff2ea1"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "6bb58c379b76523fdb63b49d8a0eae54bd395516",
+        "cd1533d79cfea02d005b458bd70fd9675846c9c6",
+        "de1ec937529e3a88e093db0cf0d403522565fe64"
+      ],
+      "clone_url": "https://github.com/tikv/raft-engine.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "6bb58c379b76523fdb63b49d8a0eae54bd395516",
+      "endpoints": {},
+      "github": "tikv/raft-engine",
+      "initial_checkout": "cd1533d79cfea02d005b458bd70fd9675846c9c6",
+      "name": "raft-engine",
+      "pinned_dependency_commits": [
+        "cd1533d79cfea02d005b458bd70fd9675846c9c6",
+        "de1ec937529e3a88e093db0cf0d403522565fe64"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "2fbeee5b89b22c392da39435b79be9896acedd1d",
+        "a76fb6ef2cbd002ec10d63a2ac68b4a20b20fe3e"
+      ],
+      "clone_url": "https://github.com/tikv/raft-rs.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "2fbeee5b89b22c392da39435b79be9896acedd1d",
+      "endpoints": {},
+      "github": "tikv/raft-rs",
+      "initial_checkout": "a76fb6ef2cbd002ec10d63a2ac68b4a20b20fe3e",
+      "name": "raft-rs",
+      "pinned_dependency_commits": [
+        "a76fb6ef2cbd002ec10d63a2ac68b4a20b20fe3e"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "4373620ec12e7185f51103479d46d079da99ec12",
+        "f86a90f9945666c83aad1b52daf2a6c39aeee4e9"
+      ],
+      "clone_url": "https://github.com/tikv/rocksdb.git",
+      "default_branch": "8.10.tikv",
+      "default_branch_tip_at_cutoff": "4373620ec12e7185f51103479d46d079da99ec12",
+      "endpoints": {},
+      "github": "tikv/rocksdb",
+      "initial_checkout": "f86a90f9945666c83aad1b52daf2a6c39aeee4e9",
+      "name": "rocksdb",
+      "pinned_dependency_commits": [
+        "f86a90f9945666c83aad1b52daf2a6c39aeee4e9"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "56f3a91154d91a37eb4508976f8288c1fdec46b2",
+        "c55bb14ec41439c2c1849358a1c57bb6c0fbdbf7"
+      ],
+      "clone_url": "https://github.com/tikv/rust-rocksdb.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "56f3a91154d91a37eb4508976f8288c1fdec46b2",
+      "endpoints": {},
+      "github": "tikv/rust-rocksdb",
+      "initial_checkout": "c55bb14ec41439c2c1849358a1c57bb6c0fbdbf7",
+      "name": "rust-rocksdb",
+      "pinned_dependency_commits": [
+        "c55bb14ec41439c2c1849358a1c57bb6c0fbdbf7"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "0b74cf2819a2453c7c19103079f956932c56307a",
+        "8c12738bad811397600455d6982aff754ea2ac44"
+      ],
+      "clone_url": "https://github.com/tikv/rust-snappy.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "0b74cf2819a2453c7c19103079f956932c56307a",
+      "endpoints": {},
+      "github": "tikv/rust-snappy",
+      "initial_checkout": "8c12738bad811397600455d6982aff754ea2ac44",
+      "name": "rust-snappy",
+      "pinned_dependency_commits": [
+        "8c12738bad811397600455d6982aff754ea2ac44"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "d592f88e4dbba5eb439998463054f1a44fbf17b9"
+      ],
+      "clone_url": "https://github.com/tikv/slog-global.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "d592f88e4dbba5eb439998463054f1a44fbf17b9",
+      "endpoints": {},
+      "github": "tikv/slog-global",
+      "initial_checkout": "d592f88e4dbba5eb439998463054f1a44fbf17b9",
+      "name": "slog-global",
+      "pinned_dependency_commits": [
+        "d592f88e4dbba5eb439998463054f1a44fbf17b9"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "5a1bcf08816979624ef2ad79cfb896de432a9501",
+        "c821de4249a85f566766890345830d4b24a2dcb7"
+      ],
+      "clone_url": "https://github.com/tikv/sysinfo.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "c821de4249a85f566766890345830d4b24a2dcb7",
+      "endpoints": {},
+      "github": "tikv/sysinfo",
+      "initial_checkout": "5a1bcf08816979624ef2ad79cfb896de432a9501",
+      "name": "sysinfo",
+      "pinned_dependency_commits": [
+        "5a1bcf08816979624ef2ad79cfb896de432a9501"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "487e287c0d316b832dc44735cd9b7f7c432a10aa",
+        "70c0de4cce33318f8109ddb14965b80afec405f9"
+      ],
+      "clone_url": "https://github.com/tikv/tame-oauth.git",
+      "default_branch": "main",
+      "default_branch_tip_at_cutoff": "70c0de4cce33318f8109ddb14965b80afec405f9",
+      "endpoints": {},
+      "github": "tikv/tame-oauth",
+      "initial_checkout": "487e287c0d316b832dc44735cd9b7f7c432a10aa",
+      "name": "tame-oauth",
+      "pinned_dependency_commits": [
+        "487e287c0d316b832dc44735cd9b7f7c432a10aa"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "5a4166e29d2fae21cefe645d2bd7dcf1226c9d41",
+        "7bc7720aab076898a1049002a0f5216b18e6a58a"
+      ],
+      "clone_url": "https://github.com/tikv/tikv.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "5a4166e29d2fae21cefe645d2bd7dcf1226c9d41",
+      "endpoints": {
+        "head": "5a4166e29d2fae21cefe645d2bd7dcf1226c9d41",
+        "parent": "7bc7720aab076898a1049002a0f5216b18e6a58a"
+      },
+      "github": "tikv/tikv",
+      "initial_checkout": "5a4166e29d2fae21cefe645d2bd7dcf1226c9d41",
+      "name": "tikv",
+      "pinned_dependency_commits": []
+    },
+    {
+      "allowed_roots": [
+        "7092ed90a3505d592f5f70d3bd61014db0e89b64",
+        "fe7cfbb608438d2c21bb95f90b10f6f8233f1ede"
+      ],
+      "clone_url": "https://github.com/tikv/titan.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "7092ed90a3505d592f5f70d3bd61014db0e89b64",
+      "endpoints": {},
+      "github": "tikv/titan",
+      "initial_checkout": "fe7cfbb608438d2c21bb95f90b10f6f8233f1ede",
+      "name": "titan",
+      "pinned_dependency_commits": [
+        "fe7cfbb608438d2c21bb95f90b10f6f8233f1ede"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "067ddff0635fe3b7edc9831167f7804de9891cf8",
+        "4394380fa3c1f7f2c702a4ccc5ff01384746fdfd"
+      ],
+      "clone_url": "https://github.com/tikv/tokio.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "067ddff0635fe3b7edc9831167f7804de9891cf8",
+      "endpoints": {},
+      "github": "tikv/tokio",
+      "initial_checkout": "4394380fa3c1f7f2c702a4ccc5ff01384746fdfd",
+      "name": "tokio",
+      "pinned_dependency_commits": [
+        "4394380fa3c1f7f2c702a4ccc5ff01384746fdfd"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "5566747c99f7e1698d41eb9f901ac21f1ecd7f5e",
+        "a71f8f8148f88ab759deb6d3e1d62d07ab218347"
+      ],
+      "clone_url": "https://github.com/tikv/tracing-active-tree.git",
+      "default_branch": "main",
+      "default_branch_tip_at_cutoff": "5566747c99f7e1698d41eb9f901ac21f1ecd7f5e",
+      "endpoints": {},
+      "github": "tikv/tracing-active-tree",
+      "initial_checkout": "a71f8f8148f88ab759deb6d3e1d62d07ab218347",
+      "name": "tracing-active-tree",
+      "pinned_dependency_commits": [
+        "a71f8f8148f88ab759deb6d3e1d62d07ab218347"
+      ]
+    },
+    {
+      "allowed_roots": [
+        "793be4d789d4bd15292fe4d06e38063b4ec9d48e"
+      ],
+      "clone_url": "https://github.com/tikv/yatp.git",
+      "default_branch": "master",
+      "default_branch_tip_at_cutoff": "793be4d789d4bd15292fe4d06e38063b4ec9d48e",
+      "endpoints": {},
+      "github": "tikv/yatp",
+      "initial_checkout": "793be4d789d4bd15292fe4d06e38063b4ec9d48e",
+      "name": "yatp",
+      "pinned_dependency_commits": [
+        "793be4d789d4bd15292fe4d06e38063b4ec9d48e"
+      ]
+    }
+  ],
+  "schema_version": 1
+}
