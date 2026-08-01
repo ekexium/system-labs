@@ -211,6 +211,17 @@ rustc-std-workspace-std = { path = "../rustc-std-workspace-std" }
         shutil.rmtree(temporary_root, ignore_errors=True)
         for repository in repositories_with_worktrees:
             remove_worktrees(repository)
+        for record in records:
+            repository = args.workspace / record["name"]
+            run(["git", "reset", "--hard", "--quiet", "HEAD"], cwd=repository)
+            remove_worktrees(repository)
+            status = run(
+                ["git", "status", "--porcelain=v1"],
+                cwd=repository,
+                capture_stdout=True,
+            ).stdout
+            if status:
+                raise RuntimeError(f"dependency preparation dirtied {record['github']}: {status}")
 
     shutil.rmtree(args.go_download_cache / "cache" / "vcs", ignore_errors=True)
     args.go_module_cache.mkdir(parents=True, exist_ok=True)

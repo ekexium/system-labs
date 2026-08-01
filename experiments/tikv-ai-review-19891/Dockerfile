@@ -243,7 +243,7 @@ USER node
 WORKDIR /workspace/tikv
 RUN make build
 RUN COMMAND="./scripts/test --no-run" make run
-RUN cd /workspace/client-go && go test -run '^$' ./...
+RUN cd /workspace/client-go && go test -mod=readonly -run '^$' ./...
 RUN git reflog expire --expire=now --expire-unreachable=now --all \
     && git worktree prune --expire=now \
     && test "$(git rev-parse HEAD)" = 5a4166e29d2fae21cefe645d2bd7dcf1226c9d41 \
@@ -253,7 +253,7 @@ RUN printf '%s\n' \
       'CXXFLAGS=-Wno-maybe-uninitialized -Wno-uninitialized' \
       'make build' \
       'COMMAND="./scripts/test --no-run" make run' \
-      "(cd /workspace/client-go && go test -run '^$' ./...)" \
+      "(cd /workspace/client-go && go test -mod=readonly -run '^$' ./...)" \
       > /opt/benchmark-metadata/prewarm-commands.txt
 
 FROM range-offline-dependencies AS range-prewarm
@@ -264,7 +264,7 @@ RUN git checkout --quiet v8.5.2 && make build
 RUN COMMAND="./scripts/test --no-run" make run
 RUN git checkout --quiet v8.5.6 && make build
 RUN COMMAND="./scripts/test --no-run" make run
-RUN cd /workspace/client-go && go test -run '^$' ./...
+RUN cd /workspace/client-go && go test -mod=readonly -run '^$' ./...
 RUN git reflog expire --expire=now --expire-unreachable=now --all \
     && git worktree prune --expire=now \
     && test "$(git rev-parse HEAD)" = 74a92daaed2c91b11c6253593e471cd725a7b3d4 \
@@ -276,7 +276,7 @@ RUN printf '%s\n' \
       'COMMAND="./scripts/test --no-run" make run' \
       'git checkout v8.5.6 && make build' \
       'COMMAND="./scripts/test --no-run" make run' \
-      "(cd /workspace/client-go && go test -run '^$' ./...)" \
+      "(cd /workspace/client-go && go test -mod=readonly -run '^$' ./...)" \
       > /opt/benchmark-metadata/prewarm-commands.txt
 
 FROM commit-prewarm AS commit-review

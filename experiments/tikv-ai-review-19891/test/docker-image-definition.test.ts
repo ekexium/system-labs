@@ -33,6 +33,7 @@ test("final images default all package managers to offline operation", async () 
   assert.match(dockerfile, /GOSUMDB=off/);
   assert.match(dockerfile, /npm_config_offline=true/);
   assert.match(dockerfile, /ENV CXXFLAGS="-Wno-maybe-uninitialized -Wno-uninitialized"/);
+  assert.equal(dockerfile.match(/go test -mod=readonly -run '\^\$' \.\/\.\.\./g)?.length, 4);
 });
 
 test("the pinned Rust sysroot lock hash agrees across tracked inputs", async () => {
