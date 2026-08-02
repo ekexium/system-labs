@@ -162,7 +162,8 @@ export async function runTrial(selection: TrialSelection, runId: string): Promis
 }
 
 export async function runConformance(input: {
-  readonly runId: string; readonly agent: AgentDefinition; readonly thinking: string;
+  readonly runId: string; readonly caseId: TrialSelection['caseId'];
+  readonly agent: AgentDefinition; readonly thinking: string;
   readonly idleTimeoutMs?: number;
 }): Promise<InvocationResult> {
   const prompt = input.agent.adapter === 'kimi-swarm'
@@ -170,7 +171,7 @@ export async function runConformance(input: {
     : CONFORMANCE_MAIN_PROMPT;
   const postflight = CONFORMANCE_POSTFLIGHT_PROMPT;
   return runInvocation({
-    kind: 'conformance', runId: input.runId, caseId: 'commit-review', promptId: 'conformance-v1',
+    kind: 'conformance', runId: input.runId, caseId: input.caseId, promptId: 'conformance-v1',
     prompt, promptSha256: sha256(prompt), postflight, agent: input.agent, thinking: input.thinking,
     ...(input.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: input.idleTimeoutMs }),
   });

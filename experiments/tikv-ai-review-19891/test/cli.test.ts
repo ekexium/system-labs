@@ -28,3 +28,30 @@ test('run command validates its one-trial selection before starting', async () =
     },
   );
 });
+
+test('conformance requires one of the two fixed cases before starting', async () => {
+  await assert.rejects(
+    execFileAsync(process.execPath, [projectPath('dist/src/conformance-cli.js'), '--agent', 'mock-agent', '--thinking', 'high'], {
+      encoding: 'utf8',
+    }),
+    (error: unknown) => {
+      assert.equal(typeof error, 'object');
+      assert.match(String((error as { stderr?: string }).stderr), /Missing required --case/);
+      return true;
+    },
+  );
+
+  await assert.rejects(
+    execFileAsync(process.execPath, [
+      projectPath('dist/src/conformance-cli.js'),
+      '--case', 'arbitrary-case',
+      '--agent', 'mock-agent',
+      '--thinking', 'high',
+    ], { encoding: 'utf8' }),
+    (error: unknown) => {
+      assert.equal(typeof error, 'object');
+      assert.match(String((error as { stderr?: string }).stderr), /Unknown case: arbitrary-case/);
+      return true;
+    },
+  );
+});

@@ -2,14 +2,14 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 import { createRunId } from './control/artifact-store.js';
-import { AGENTS, AGENT_IDS, THINKING_LEVELS } from './control/benchmark.js';
+import { AGENTS, AGENT_IDS, CASE_IDS, THINKING_LEVELS } from './control/benchmark.js';
 import {
   hasKimiSwarmEvidence,
   isExactConformanceAnswer,
   type ConformanceEvent,
 } from './control/conformance.js';
 import { runConformance } from './control/trial-runner.js';
-import type { AgentDefinition, AgentId, ThinkingLevel } from './shared/types.js';
+import type { AgentDefinition, AgentId, CaseId, ThinkingLevel } from './shared/types.js';
 
 function value(args: readonly string[], flag: string): string {
   const index = args.indexOf(flag);
@@ -20,6 +20,8 @@ function value(args: readonly string[], flag: string): string {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  const caseName = value(args, '--case');
+  if (!(CASE_IDS as readonly string[]).includes(caseName)) throw new Error(`Unknown case: ${caseName}`);
   const agentName = value(args, '--agent');
   const thinking = value(args, '--thinking');
   if (!(THINKING_LEVELS as readonly string[]).includes(thinking)) throw new Error(`Unknown thinking: ${thinking}`);
@@ -33,7 +35,7 @@ async function main(): Promise<void> {
     if (!agent.supportedThinking.includes(thinking as ThinkingLevel)) throw new Error(`${agentName} does not support thinking=${thinking}`);
   }
   const runId = `conformance-${createRunId()}`;
-  const result = await runConformance({ runId, agent, thinking });
+  const result = await runConformance({ runId, caseId: caseName as CaseId, agent, thinking });
   const events = (await readFile(`${result.artifactDirectory}/events.ndjson`, 'utf8')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as ConformanceEvent);
   const checks = {
     mainFinal: isExactConformanceAnswer(result.finalAnswer, 'CONFORMANCE_MAIN_OK'),
