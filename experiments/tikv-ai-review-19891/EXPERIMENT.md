@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller, adapters, and full Docker mock conformance are complete. Real-provider staged conformance is pending. No benchmark trial has started.
+- Phase: design frozen; the run controller, adapters, full Docker mock conformance, and staged real-provider conformance are complete. No benchmark trial has started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
@@ -36,7 +36,9 @@ At test revision `7105a287963d9769ce0e9f224dd05e0410434505`, Kimi Normal `high` 
 
 The first explicit-delegation Kimi Swarm `high` call at test revision `984a177d998eab288b2f0467264b051c4aecae4d` spawned and started two subagents, but exposed an adapter phase-boundary defect. Kimi emits each subagent's assistant deltas and `turn.ended` on the shared session event stream with that subagent's `agentId`. The adapter accumulated every agent's deltas and treated the first subagent `turn.ended` as completion of the main turn, so it froze mixed subagent text and began postflight while delegated work was still running. Kimi phase collection must therefore accept final text and turn completion only from `agentId=main`; subagent `turn.ended` records update lifecycle evidence but cannot end the phase.
 
-Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
+At test revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f`, Kimi Swarm `high` and `max` passed after the phase collector was isolated by `agentId`. Each run spawned two subagents, recorded both as completed before the main turn ended, froze the exact main and postflight tokens without cross-agent text, reported non-null K3 usage at the exact requested thinking level, captured complete expected-only Kimi network metadata, left an empty workspace patch, removed the container, and found zero credential-string variants in artifacts. Codex `ultra` then passed at the same revision with the exact configured model/thinking level, tool and usage events, same-thread postflight, complete expected-only `chatgpt.com` and `oaiusercontent.com` network metadata, unchanged auth, an empty workspace patch, and zero matches for the five sensitive pre-call auth strings. A preliminary scan's sole match was the non-secret `auth_mode` label contained in the expected provider hostname; excluding that configuration label removed the false positive. This completes the planned staged real-provider conformance matrix. No formal benchmark answer has been generated.
+
+Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, full Docker mock conformance, and staged real-provider adapter conformance. No benchmark trial has started.
 
 ## Goal
 
@@ -548,7 +550,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Complete staged real-provider conformance for Kimi Swarm at `high` and `max`, then Codex `ultra`.
+1. Decide whether the human owner accepts the conformance evidence from implementation revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f` for its documentation-only successor revision before starting the first formal benchmark trial; results must not be aggregated across control-repo commits without that explicit acceptance.
 
 ## Decision-update rule
 
