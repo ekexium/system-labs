@@ -24,7 +24,7 @@ Completed and unit-tested without paid model calls:
 - mock worker/event/redaction unit conformance and a separate atomic conformance entry point;
 - full fresh-container Docker mock conformance, including prompt/tool/final/usage/postflight capture, sealed empty-network audit, artifact schema, clean workspace patch, and container removal.
 
-The first staged Pi + DeepSeek conformance attempt on 2026-08-02 failed before adapter initialization or any provider call. It exposed an authentication-install bug: the controller recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. Authentication permission normalization is now scoped to the selected `.pi`, `.codex`, or `.kimi` subtree and runs as the owning `node` user; validation of that correction is in progress.
+The first staged Pi + DeepSeek conformance attempt on 2026-08-02 failed before adapter initialization or any provider call. It exposed an authentication-install bug: the controller recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. Authentication permission normalization is now scoped to the selected `.pi`, `.codex`, or `.kimi` subtree and runs as the owning `node` user. A second attempt reached DeepSeek and validated the Pi adapter, tools, usage, postflight, cleanup, unchanged auth writeback, and artifact redaction, but exposed an invalid tshark separator: records lost their destination fields and were retained as unexpected `unknown:0`. Network parser correction and real-call revalidation are in progress; real-provider conformance is not yet complete.
 
 Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
 
@@ -401,6 +401,7 @@ judge/                 # populated only after judging
 - Do not perform TLS interception and do not retain full packet captures or payloads. HTTPS paths are not observable; encrypted DNS/ECH may hide names, while destination IP/port remains visible.
 - Start main-task network capture before delivering the user prompt. Stop and seal `network.ndjson` immediately when the adapter receives the first final-answer event.
 - Record `network_capture_complete`; any recorder failure must set it to `false` rather than silently claiming complete coverage.
+- Treat a tshark field-count or separator mismatch as a recorder failure. Do not pad malformed capture rows or claim complete coverage when destination/DNS/SNI columns cannot be parsed.
 - Classify non-provider destinations observed during that interval as `unexpected_egress`, but retain the run and leave acceptance to the user; the harness does not automatically discard or aggregate results.
 
 ## Postflight access check

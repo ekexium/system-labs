@@ -50,6 +50,23 @@ function splitAnswers(value: string): string[] {
   return value.split(',').map((item) => item.trim()).filter((item) => item !== '');
 }
 
+const TSHARK_FIELDS = [
+  'frame.time_epoch', 'ip.dst', 'ipv6.dst', 'tcp.dstport', 'udp.dstport',
+  'dns.qry.name', 'dns.a', 'dns.aaaa', 'dns.flags.response', 'tls.handshake.extensions_server_name',
+] as const;
+
+export function tsharkFieldsCommand(): string {
+  return `echo $$ >/run/tikv-network-capture.pid; exec tshark -i any -n -l -Y 'dns || (tcp.flags.syn == 1 && tcp.flags.ack == 0) || tls.handshake.type == 1' -T fields -E separator=/t -E occurrence=a ${TSHARK_FIELDS.map((field) => `-e ${field}`).join(' ')}`;
+}
+
+export function splitTsharkFields(line: string): string[] {
+  const columns = line.split('\t');
+  if (columns.length !== TSHARK_FIELDS.length) {
+    throw new Error(`tshark emitted ${columns.length} fields, expected ${TSHARK_FIELDS.length}`);
+  }
+  return columns;
+}
+
 export class NetworkCapture {
   private process: ChildProcessWithoutNullStreams | undefined;
   private output: FileHandle | undefined;
@@ -74,12 +91,8 @@ export class NetworkCapture {
 
   async start(): Promise<void> {
     this.output = await open(this.outputPath, 'wx', 0o600);
-    const fields = [
-      'frame.time_epoch', 'ip.dst', 'ipv6.dst', 'tcp.dstport', 'udp.dstport',
-      'dns.qry.name', 'dns.a', 'dns.aaaa', 'dns.flags.response', 'tls.handshake.extensions_server_name',
-    ];
     const args = ['exec', '--user', 'root', this.container, 'sh', '-c',
-      `echo $$ >/run/tikv-network-capture.pid; exec tshark -i any -n -l -Y 'dns || (tcp.flags.syn == 1 && tcp.flags.ack == 0) || tls.handshake.type == 1' -T fields -E separator='\\t' -E occurrence=a ${fields.map((field) => `-e ${field}`).join(' ')}`];
+      tsharkFieldsCommand()];
     const capture = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
     capture.stdin.end();
     this.process = capture;
@@ -111,8 +124,7 @@ export class NetworkCapture {
   }
 
   private async consumeLine(line: string): Promise<void> {
-    const columns = line.split('\t');
-    while (columns.length < 10) columns.push('');
+    const columns = splitTsharkFields(line);
     const [epoch = '', ipv4 = '', ipv6 = '', tcpPort = '', udpPort = '', dnsName = '', a = '', aaaa = '', response = '', sni = ''] = columns;
     const destinationIp = ipv4 || ipv6 || undefined;
     const portText = tcpPort || udpPort;
