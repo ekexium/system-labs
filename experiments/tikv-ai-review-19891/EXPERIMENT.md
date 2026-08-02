@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, staged real-provider conformance is complete, and two historical formal trials have completed. The new primary benchmark series has not started.
+- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and two historical formal trials have completed. The new primary benchmark series has not started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
@@ -57,6 +57,8 @@ The human owner then expanded only the single-commit score-3 rule again: explici
 Rubric-revision-3 Judge runs `20260802T063019.618Z-6b3e3a38-d06d-4e30-bfe3-4ec6e6eeca6b` and `20260802T063135.006Z-ab77491b-1ca4-47aa-aff4-c12c9bd08960` still scored the two completed commit-review answers `2`. Both localized `allow_write`, but neither final answer identified sequence regression/lost update, stale snapshot/read visibility, or another concrete storage consistency violation; both primarily endorsed the separate RangeLatch defect. The unchanged scores therefore reflect the answers rather than retention of the superseded MVCC requirement. Both Judge artifacts used clean control revision `c39186c7b0237651cf550e6a5a2eed49f13f00d2` and had zero credential-string matches.
 
 The human owner accepted keeping both completed formal trials as immutable historical results while excluding them from the new primary benchmark series. No cross-revision aggregation is implied. Before that series starts, one final clean test revision must pass unit tests, mock conformance on both fixed case images, real short conformance for every configured agent/thinking pair, at least one real short conformance on the range-review image, and a Judge smoke run. A failure in this gate is a harness or infrastructure issue to correct before collecting primary-series answers; it must not be discovered only after part of the series has run.
+
+That final gate passed across implementation revisions `93c6300f1af6774841e914daf9b8116d595bc687` and `ef70d0890fbdb7e24ca6eba692f42e74f049fd82`. The latter only tightened the Kimi Swarm conformance assertion and then passed both fixed-image mock runs plus real Kimi Swarm `high` and `max` runs under the stricter requirement. Across the gate, all 11 configured agent/thinking pairs completed real-provider conformance, the range-review image completed both mock and real Pi + DeepSeek `high` conformance, all audited workspaces were clean, network captures were complete with no unexpected egress, authentication writeback succeeded, no watchdog timed out, no trial container remained, and a clean revision-3 Judge smoke run completed. Trial-image inputs remained byte-identical to the validated `94b5bab4ad04bf1476fcd7910d63fbe33e09140a` images.
 
 ## Goal
 
@@ -362,12 +364,12 @@ Rules:
 - Conformance proceeds in cost order: first mock-agent tests for controller/Docker/artifacts/event normalization; then iterative real end-to-end testing only with Pi + DeepSeek V4 Flash; once the harness is stable, one short real conformance call for Codex, Pi + GPT, and Kimi Normal; finally Kimi Swarm and Codex Ultra.
 - Conformance tasks are tiny benign fixtures and are not benchmark trials. Do not expose the #19891 answer while testing adapters.
 
-Recommended execution policy, not enforced by the harness:
+Confirmed execution policy, not enforced by the harness:
 
-- ordinary configurations: five independent trials;
-- Codex Ultra: initially one trial;
-- Kimi Swarm: initially one trial;
-- expensive configurations run last;
+- run each configured agent/thinking pair once per selected case/prompt combination;
+- do not perform five repeated trials per ordinary configuration;
+- execute the commit-review combinations first, then proceed to range-review combinations;
+- expensive configurations run last within a case/prompt combination;
 - harness debugging uses a single inexpensive configuration such as Pi + DeepSeek.
 
 ## Authentication
