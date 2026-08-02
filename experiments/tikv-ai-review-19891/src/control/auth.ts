@@ -41,10 +41,23 @@ async function replaceJson(path: string, value: unknown): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 function equal(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-async function install(root: string, container: string): Promise<void> {
+type AuthenticationDirectory = '.pi' | '.codex' | '.kimi';
+
+async function install(
+  root: string,
+  container: string,
+  authenticationDirectory: AuthenticationDirectory,
+): Promise<void> {
   await copyIntoContainer(container, `${join(root, 'home/node')}/.`, '/home/node/');
-  await runCommand('docker', ['exec', '--user', 'root', container, 'sh', '-c',
-    'chown -R node:node /home/node && find /home/node -type d -exec chmod 700 {} + && find /home/node -type f -exec chmod 600 {} +']);
+  const containerDirectory = `/home/node/${authenticationDirectory}`;
+  await runCommand('docker', [
+    'exec', '--user', 'node', container,
+    'find', containerDirectory, '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+  ]);
+  await runCommand('docker', [
+    'exec', '--user', 'node', container,
+    'find', containerDirectory, '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+  ]);
 }
 
 export async function stageAuthentication(agent: AgentDefinition): Promise<StagedAuthentication> {
@@ -66,7 +79,7 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
     return {
       root, secretMaterial: [credential], environment: {},
       description: { kind: `pi:${provider}`, source: '~/.pi/agent/auth.json', stagedFiles: ['.pi/agent/auth.json', '.pi/agent/settings.json'], refreshWriteback: 'provider-entry-merge' },
-      install: (container) => install(root, container),
+      install: (container) => install(root, container, '.pi'),
       writeBack: async (container) => {
         const path = join(root, 'refreshed.json');
         await copyFromContainer(container, '/home/node/.pi/agent/auth.json', path);
@@ -100,7 +113,7 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
     return {
       root, secretMaterial: [auth], environment: { CODEX_HOME: '/home/node/.codex' },
       description: { kind: 'codex:subscription', source: '~/.codex/auth.json', stagedFiles: ['.codex/auth.json'], refreshWriteback: 'atomic-file-replace' },
-      install: (container) => install(root, container),
+      install: (container) => install(root, container, '.codex'),
       writeBack: async (container) => {
         const path = join(root, 'refreshed.json');
         await copyFromContainer(container, '/home/node/.codex/auth.json', path);
@@ -129,7 +142,7 @@ async function stageKimi(root: string, home: string): Promise<StagedAuthenticati
   return {
     root, secretMaterial: [credential, deviceId.trim()], environment: { KIMI_HOME: '/home/node/.kimi', KIMI_CODE_HOME: '/home/node/.kimi', KIMI_TELEMETRY_DISABLED: '1' },
     description: { kind: 'kimi-code:oauth', source: '~/.kimi/credentials/kimi-code.json', stagedFiles: ['.kimi/credentials/kimi-code.json', '.kimi/device_id', '.kimi/config.toml'], refreshWriteback: 'atomic-file-replace' },
-    install: (container) => install(root, container),
+    install: (container) => install(root, container, '.kimi'),
     writeBack: async (container) => {
       const path = join(root, 'refreshed.json');
       await copyFromContainer(container, '/home/node/.kimi/credentials/kimi-code.json', path);

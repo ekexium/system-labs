@@ -24,6 +24,8 @@ Completed and unit-tested without paid model calls:
 - mock worker/event/redaction unit conformance and a separate atomic conformance entry point;
 - full fresh-container Docker mock conformance, including prompt/tool/final/usage/postflight capture, sealed empty-network audit, artifact schema, clean workspace patch, and container removal.
 
+The first staged Pi + DeepSeek conformance attempt on 2026-08-02 failed before adapter initialization or any provider call. It exposed an authentication-install bug: the controller recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. Authentication permission normalization is now scoped to the selected `.pi`, `.codex`, or `.kimi` subtree and runs as the owning `node` user; validation of that correction is in progress.
+
 Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
 
 ## Goal
@@ -350,6 +352,7 @@ Use direct native provider authentication; do not implement a host-side model AP
 - The selected agent and its shell may technically read its own staged credentials; this risk is explicitly accepted.
 - Credentials for other providers and unrelated host services are never injected.
 - Pi stages and merges back only the selected provider entry. Codex and Kimi stage their one native auth file and atomically replace that file only if the adapter refreshed it. Staging uses `docker cp`, never a live host mount; the wider host configuration is not exposed.
+- Trial containers retain `--cap-drop ALL`; authentication installation must not add `CAP_CHOWN` or recursively modify the prebuilt home. After `docker cp`, only the selected staged authentication subtree is permission-normalized, as `node`, to directories `0700` and files `0600`.
 - Exact OAuth refresh/writeback behavior must pass conformance testing before the corresponding adapter is used.
 
 ## Runtime and timing
