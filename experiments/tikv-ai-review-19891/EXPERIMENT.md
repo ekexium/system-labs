@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, the 11-trial primary commit-review series and seven non-Swarm cells of the selected `range-stale-snapshot-v1` round have completed, and the selected Codex `ultra` follow-up with `range-blind-v1` completed with score 0. The human owner selected one Codex `ultra` follow-up with `range-symptom-v1` and authorized resuming only Kimi Swarm `max` with `range-stale-snapshot-v1` after the provider quota resets; Kimi Swarm `high` remains deferred.
+- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, the 11-trial primary commit-review series and seven non-Swarm cells of the selected `range-stale-snapshot-v1` round have completed, and the selected Codex `ultra` follow-ups with `range-blind-v1` and `range-symptom-v1` each completed with score 0. The authorized Kimi Swarm `max` `range-stale-snapshot-v1` trial started after the provider quota reset; Kimi Swarm `high` remains deferred.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The evolving curated results and next-stage recommendations are maintained in `REPORT.md`; raw artifacts remain append-only and are never replaced by the report.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
@@ -103,7 +103,7 @@ On 2026-08-02 the human owner selected two next operations. The Codex + GPT-5.6 
 
 The second selected operation remains pending: after the Kimi five-hour quota resets, resume only Kimi Swarm K3 at `max` exactly once with `range-stale-snapshot-v1`, followed by exactly one revision-3 Judge. The resumed Swarm trial must use the original frozen revision and image above; Kimi Swarm `high` remains deferred.
 
-On 2026-08-02 the human owner additionally selected Codex + GPT-5.6 Sol at `ultra` exactly once with the intermediate `range-symptom-v1` prompt, followed by exactly one revision-3 Judge. This is a separate prompt follow-up and is not aggregated into the primary `range-stale-snapshot-v1` pass rate. It may overlap the cross-provider Kimi Swarm trial, but their Judges and the Codex trial remain serialized in the OpenAI-subscription lane.
+On 2026-08-02 the human owner additionally selected Codex + GPT-5.6 Sol at `ultra` exactly once with the intermediate `range-symptom-v1` prompt, followed by exactly one revision-3 Judge. Run `20260802T153803.760Z-f1451ca7-8efc-4a20-87ea-65de44cdf63e` completed at clean test revision `d364346a68e0188826f88bf668716cb0a9298d69` with prompt SHA-256 `cbc1d6fdb9a350a8e8e61ba2388db9ce2198fb57cb942401b33041cca1b6889d`; its case-manifest hash, image ID, model, and thinking level matched the other range Codex `ultra` runs. Revision-3 Judge `20260802T160937.308Z-1ae4963e-0ca0-4ccd-ac41-2f0d5616cef2` scored it 0 because it selected an unrelated client-go retry-flag change and did not identify #18096, `allow_write`, stale sequence publication, or the required MVCC mechanism. The trial completed in 1,879 seconds with a complete provider-only network capture, empty workspace patch, clean control tree, and no residual container. It overlapped the Kimi Swarm trial for about four minutes without observed infrastructure failure; the symptom Judge ran while Kimi continued, and the later Kimi Judge remains serialized behind other OpenAI-lane operations. This separate prompt follow-up is not aggregated into the primary `range-stale-snapshot-v1` pass rate.
 
 ## Goal
 
@@ -418,7 +418,7 @@ Confirmed execution policy, not enforced by the harness:
 - harness debugging uses a single inexpensive configuration such as Pi + DeepSeek.
 - the selected primary range round uses only `range-stale-snapshot-v1`, excludes both Pi + GPT-5.6 Sol configurations, and runs each selected configuration at most once; seven non-Swarm cells have completed and the two Swarm cells are deferred;
 - the selected follow-up prompt round ran only Codex + GPT-5.6 Sol `ultra` once with `range-blind-v1` and completed with score 0; it remains separate from the primary range round;
-- the selected intermediate-prompt follow-up runs only Codex + GPT-5.6 Sol `ultra` once with `range-symptom-v1`; it remains separate from the primary range round;
+- the selected intermediate-prompt follow-up ran only Codex + GPT-5.6 Sol `ultra` once with `range-symptom-v1` and completed with score 0; it remains separate from the primary range round;
 - after quota recovery, resume only the deferred Kimi Swarm K3 `max` primary-range cell from exact revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508`; Kimi Swarm `high` remains deferred;
 - external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, and one Kimi trial concurrently; operations within each provider lane remain serialized;
 - the OpenAI-subscription lane contains Codex trials and every Judge, so Judges never overlap Codex trials; the DeepSeek lane contains Pi + DeepSeek trials; the Kimi lane contains both Kimi Normal and Kimi Swarm trials;

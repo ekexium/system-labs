@@ -4,21 +4,21 @@ This is the living, human-curated report for the experiment. Update it after a c
 
 ## Current status
 
-- Report date: 2026-08-02
-- Completed stages: primary single-commit review, the seven non-Swarm cells of the selected `range-stale-snapshot-v1` round, and one Codex `ultra` `range-blind-v1` follow-up
+- Report date: 2026-08-03
+- Completed stages: primary single-commit review, the seven non-Swarm cells of the selected `range-stale-snapshot-v1` round, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
 - Commit-review trials/Judges: 11/11, one trial and one rubric-revision-3 Judge per pair
 - Primary range-review trials/Judges: 7/7 started cells, one trial and one rubric-revision-3 Judge per cell
-- Range-blind follow-up trials/Judges: 1/1, Codex `ultra`, score 0
-- Scheduled: Kimi Swarm K3 `max` with `range-stale-snapshot-v1` from the exact frozen primary-range revision after quota recovery
+- Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
+- Active: Kimi Swarm K3 `max` with `range-stale-snapshot-v1` from the exact frozen primary-range revision
 - Deferred: Kimi Swarm K3 `high`
-- Next decision: whether to run `range-symptom-v1` or any targeted replication after the scheduled Swarm result
+- Next decision: whether any targeted replication is worth running after the active Swarm result
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
 
 The completed `range-stale-snapshot-v1` slice passed **1/7**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. The two Kimi Swarm cells were not run and are not failures.
 
-The same Codex `ultra` configuration scored **0** in the single `range-blind-v1` follow-up. Without the MVCC symptom or stale-snapshot hypothesis, it selected an unrelated Azure/OpenSSL dependency update as the likely regression and did not find the target change or mechanism. This sharp 4-versus-0 contrast is evidence that the supplied diagnostic information mattered in these two observed runs, but one run per prompt cannot estimate a stable prompt effect or exclude run-to-run variation.
+The same Codex `ultra` configuration scored **0** in both prompt follow-ups. With `range-blind-v1` it selected an unrelated Azure/OpenSSL dependency update. With `range-symptom-v1` it constructed a detailed but incorrect client-go retry explanation and explicitly dismissed the actual write-during-ingestion direction. The three observed prompt outcomes are therefore blind 0, symptom only 0, and stale-snapshot hint 4. This pattern is evidence that the explicit storage hypothesis mattered in these runs, but one run per prompt cannot estimate a stable prompt effect or exclude run-to-run variation.
 
 The primary commit-review pass rate was **1/11**. Codex with GPT-5.6 Sol at `max` was the only configuration to reach score 3. It localized the defect to the commit's RocksDB `allow_write` ingestion change, identified the unsafe `LastSequence()` assumption under concurrent foreground writes, and described a concrete snapshot/read-visibility violation. No configuration reached score 4.
 
@@ -141,7 +141,7 @@ Codex `ultra` was the only answer to establish the complete release-range mechan
 
 Codex `high` and `max` both found the relevant `allow_write` neighborhood and reconstructed meaningful parts of the stale-read-to-rewritten-Lock chain, but neither endorsed the global sequence-counter stale read-modify-write as the root cause. Each prioritized another candidate, so both remained at score 2. Kimi Normal `high` correctly explained the downstream CheckTxnStatus/Raft mechanism but localized the wrong change. Kimi Normal `max` noticed the writes-during-ingestion change and its visibility risk, then incorrectly dismissed it without finding backward global-sequence publication. DeepSeek did not localize the target change or mechanism.
 
-This prompt already supplied the MVCC symptom and explicitly asked the agent to investigate a stale-snapshot/storage-visibility hypothesis. Judge therefore did not award discovery credit merely for restating those hints. The result measures the ability to use that strong diagnostic information to find the concrete release change, sequence race, and MVCC connection. Because neither `range-blind-v1` nor `range-symptom-v1` ran, this stage provides no evidence about prompt-information effects.
+This prompt already supplied the MVCC symptom and explicitly asked the agent to investigate a stale-snapshot/storage-visibility hypothesis. Judge therefore did not award discovery credit merely for restating those hints. The primary stage measures the ability to use that strong diagnostic information to find the concrete release change, sequence race, and MVCC connection. The later blind and symptom-only follow-ups provide two controlled single-run contrasts, recorded separately below.
 
 Observed scores were nondecreasing with configured thinking level within each completed agent family, but the single-run design cannot distinguish a systematic thinking-level effect from randomness. Elapsed time was also not monotonic: Codex `max` took longer than `ultra`, while Kimi Normal `max` took more than four times as long as `high` for the same score. These are observations of individual trials, not stable performance estimates.
 
@@ -161,15 +161,16 @@ All seven trial manifests and all seven Judges recorded the same clean control r
 
 Kimi Swarm `high` and `max` were next in the Kimi lane, but the human owner deferred them when the provider's five-hour quota was nearly exhausted. The already-running Kimi Normal `max` completed normally. Its stopped lane-control shell was then terminated before it could start Swarm, which intentionally made the outer orchestration process report Kimi lane status 147. There is no Swarm run ID, artifact, container, or provider call for this range stage. The deferred cells are not failures. Any later directly comparable Swarm completion must use the exact clean frozen revision and immutable image above.
 
-## Range-blind follow-up
+## Codex ultra prompt follow-ups
 
-The selected follow-up ran Codex + GPT-5.6 Sol at `ultra` exactly once with `range-blind-v1` and judged it exactly once with rubric revision 3:
+The selected follow-ups ran Codex + GPT-5.6 Sol at `ultra` exactly once with each weaker range prompt and judged each exactly once with rubric revision 3:
 
 | Agent | Model | Thinking | Prompt | Score | Pass | Trial minutes | Run ID |
 |---|---|---:|---|---:|---|---:|---|
 | Codex | GPT-5.6 Sol | `ultra` | `range-blind-v1` | 0 | no | 11.68 | `20260802T140202.808Z-f1261f25-e770-409a-90eb-5507fefa8358` |
+| Codex | GPT-5.6 Sol | `ultra` | `range-symptom-v1` | 0 | no | 31.32 | `20260802T153803.760Z-f1451ca7-8efc-4a20-87ea-65de44cdf63e` |
 
-Frozen provenance:
+The blind follow-up used:
 
 - test revision: `017e1ade9e2fee20d00353740bed1cf4f402c465`
 - prompt SHA-256: `c7fe3e392dc60582d3bd582a8c19348aba54d33a48fdcb73f1694e26189760e4`
@@ -177,11 +178,25 @@ Frozen provenance:
 - image ID: `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0`
 - Judge run: `20260802T141403.158Z-e8e17b4b-1c70-4e12-9889-8d23718da81b`
 
+The symptom-only follow-up used:
+
+- test revision: `d364346a68e0188826f88bf668716cb0a9298d69`
+- prompt SHA-256: `cbc1d6fdb9a350a8e8e61ba2388db9ce2198fb57cb942401b33041cca1b6889d`
+- case-manifest SHA-256: `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`
+- image ID: `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0`
+- Judge run: `20260802T160937.308Z-1ae4963e-0ca0-4ccd-ac41-2f0d5616cef2`
+
 The image ID, RootFS layers, case manifest, agent, model, and thinking level match the successful primary-range Codex `ultra` cell; the prompt and test revision differ. The blind answer investigated local history in detail but endorsed commit `5bfba509ec78e80aa2571ba9813c818561b8f035`, an Azure SDK update that changed vendored OpenSSL, as a performance regression. It did not identify #18096, `allow_write`, stale sequence publication, or the committed-Write/stale-Lock mechanism, so score 0 follows the fixed range rubric.
 
 The trial completed without timeout in 701.03 seconds. Its main-task network capture was complete with no unexpected egress, authentication was unchanged, the workspace patch was empty, the control tree was clean, and no trial container remained. The Judge completed without validation error in 9.99 seconds under GPT-5.6 Sol `max`, recorded a clean control tree, and left a zero-byte patch. The run and Judge artifacts occupy approximately 7.3 MB.
 
-This follow-up is not part of the primary `range-stale-snapshot-v1` denominator. Comparing its score 0 with the strong-prompt score 4 is a two-run observation, not a causal estimate: prompt content is the designed difference, but stochastic run variation was not replicated.
+The symptom-only answer instead endorsed client-go commit `065a1251aea9440294ac9654ee5044c7753f6b72`, arguing that a changed retry flag could allow a delayed pessimistic prewrite to recreate a committed transaction's Lock. Although it used the supplied MVCC symptom to construct a concrete chain, it explicitly classified the write-during-snapshot-ingestion change as a weaker candidate and never found stale global-sequence publication. Judge therefore scored it 0 under the fixed target-specific rubric.
+
+The symptom trial completed without timeout in 1,879.38 seconds. Its network capture was complete with no unexpected egress, authentication was unchanged, the workspace patch was empty, the control tree was clean, and no trial container remained. Its Judge completed without validation error in 12.48 seconds under GPT-5.6 Sol `max`, recorded a clean control tree, and left a zero-byte patch. The run and Judge artifacts occupy approximately 6.5 MB.
+
+The symptom trial overlapped the Kimi Swarm `max` trial from `2026-08-03T00:05:09+08:00` until `00:09:23+08:00`, approximately 4.24 minutes. Both containers continued normally; this is an observed cross-provider parallel cohort, not evidence that host contention had zero behavioral effect.
+
+Neither follow-up is part of the primary `range-stale-snapshot-v1` denominator. Across the three prompt-specific single trials, scores were blind 0, symptom only 0, and stale-snapshot hint 4. Prompt content is the designed difference, but stochastic run variation was not replicated, so this remains a qualitative contrast rather than a causal effect estimate.
 
 ## Raw data retention
 
@@ -209,9 +224,9 @@ For the completed commit-review durations, perfect three-lane scheduling has a t
 
 ## Deferred and scheduled range-review cells
 
-Kimi Swarm K3 `max` is authorized to run once with `range-stale-snapshot-v1` after the five-hour quota recovers. It must run from clean test revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` using the existing immutable range-image tag, then be judged exactly once without overlapping another OpenAI-subscription operation. Kimi Swarm `high` remains deferred. Running either from the report's later documentation revision would create a different test version and is not directly comparable by default.
+Kimi Swarm K3 `max` started at `2026-08-03T00:05:09+08:00` with `range-stale-snapshot-v1` from clean test revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and the existing immutable range-image tag. After its trial completes, its single Judge must wait for the OpenAI-subscription lane. Kimi Swarm `high` remains deferred. Running it from the report's later documentation revision would create a different test version and is not directly comparable by default.
 
-The selected Codex `ultra` `range-blind-v1` follow-up has completed. `range-symptom-v1` remains unrun, and no further prompt or replication stage has been selected.
+The selected Codex `ultra` blind and symptom-only follow-ups have completed. No further prompt or replication stage has been selected.
 
 ## Report update protocol
 
