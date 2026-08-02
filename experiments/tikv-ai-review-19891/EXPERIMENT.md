@@ -24,7 +24,7 @@ Completed and unit-tested without paid model calls:
 - mock worker/event/redaction unit conformance and a separate atomic conformance entry point;
 - full fresh-container Docker mock conformance, including prompt/tool/final/usage/postflight capture, sealed empty-network audit, artifact schema, clean workspace patch, and container removal.
 
-The first staged Pi + DeepSeek conformance attempt on 2026-08-02 failed before adapter initialization or any provider call. It exposed an authentication-install bug: the controller recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. Authentication permission normalization is now scoped to the selected `.pi`, `.codex`, or `.kimi` subtree and runs as the owning `node` user. A second attempt reached DeepSeek and validated the Pi adapter, tools, usage, postflight, cleanup, unchanged auth writeback, and artifact redaction, but exposed an invalid tshark separator: records lost their destination fields and were retained as unexpected `unknown:0`. Network parser correction and real-call revalidation are in progress; real-provider conformance is not yet complete.
+Staged Pi + DeepSeek `high` conformance passed on 2026-08-02 after two pre-gate defects were found and corrected. The first attempt failed before adapter initialization because authentication installation recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. The second reached DeepSeek, but an invalid tshark separator dropped destination fields and retained connections as unexpected `unknown:0`. The corrected run at test revision `bca0f9b4b114747e282e58e6fdc0bcd74ddbb0bd` validated exact model/thinking state, tool start/result, non-null usage, first-final freeze, same-session postflight, unchanged auth writeback, clean workspace and container removal, and zero credential-string matches across all artifact files. Its sealed main-task network audit contained the expected `api.deepseek.com` DNS query/answer, TCP connection, and TLS SNI records with no unexpected egress. Other real providers and configured thinking levels remain gated.
 
 Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
 
@@ -536,8 +536,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Validate passive network classification and credential refresh/writeback under a real Pi + DeepSeek call.
-2. Complete staged real-provider conformance for Codex, Pi + GPT, Kimi Normal, Kimi Swarm, and Codex Ultra, including real provider acceptance of Kimi K3 `high` and `max`.
+1. Complete staged real-provider conformance for Pi + DeepSeek `max`, Codex, Pi + GPT, Kimi Normal, Kimi Swarm, and all remaining configured thinking levels, including real provider acceptance of Kimi K3 `high` and `max` and Codex `ultra`.
 
 ## Decision-update rule
 
