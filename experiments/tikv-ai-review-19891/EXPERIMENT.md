@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented and are awaiting staged conformance. No benchmark trial has started.
+- Phase: design frozen; the run controller, adapters, and full Docker mock conformance are complete. Real-provider staged conformance is pending. No benchmark trial has started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
@@ -21,9 +21,10 @@ Completed and unit-tested without paid model calls:
 - passive `tshark` DNS/TLS-SNI/destination metadata capture and provider-domain classification;
 - minimal Pi/Codex/Kimi credential staging, secret redaction, and atomic adapter-specific refresh writeback;
 - Pi JSONL, Codex JSONL/resume, Kimi Node SDK, Kimi Swarm, and mock adapters;
-- mock worker/event/redaction unit conformance and a separate atomic conformance entry point.
+- mock worker/event/redaction unit conformance and a separate atomic conformance entry point;
+- full fresh-container Docker mock conformance, including prompt/tool/final/usage/postflight capture, sealed empty-network audit, artifact schema, clean workspace patch, and container removal.
 
-Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, and ordinary Cargo/Go build and test-compilation prewarming. Not yet complete: full Docker mock conformance and staged real-provider adapter conformance. These remain gates before any benchmark trial.
+Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
 
 ## Goal
 
@@ -531,7 +532,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Complete full Docker mock conformance for the newly revisioned images, then validate passive network classification and credential refresh/writeback under a real Pi + DeepSeek call.
+1. Validate passive network classification and credential refresh/writeback under a real Pi + DeepSeek call.
 2. Complete staged real-provider conformance for Codex, Pi + GPT, Kimi Normal, Kimi Swarm, and Codex Ultra, including real provider acceptance of Kimi K3 `high` and `max`.
 
 ## Decision-update rule
