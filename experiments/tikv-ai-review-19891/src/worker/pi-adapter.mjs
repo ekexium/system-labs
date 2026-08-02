@@ -1,4 +1,5 @@
 import { assistantText, emit } from './protocol.mjs';
+import { compactPiEvent } from './pi-events.mjs';
 
 export async function createPiAdapter(config) {
   const sdk = await import('/opt/agent-runtime/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
@@ -38,7 +39,7 @@ export async function createPiAdapter(config) {
     let finalText;
     let finalEmitted = false;
     const unsubscribe = session.subscribe((event) => {
-      emit('raw_event', { phase, source: 'pi', event });
+      emit('raw_event', { phase, source: 'pi', event: compactPiEvent(event) });
       if (event.type === 'message_end') {
         const text = assistantText(event.message);
         const hasToolCall = Array.isArray(event.message?.content) && event.message.content.some((block) => block?.type === 'toolCall');
