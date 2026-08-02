@@ -4,6 +4,7 @@
 
 - Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and the 11-trial primary commit-review series has completed. The primary range-review series has not started.
 - This document is the human-readable tracking document and must be updated as decisions change.
+- The evolving curated results and next-stage recommendations are maintained in `REPORT.md`; raw artifacts remain append-only and are never replaced by the report.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
 
