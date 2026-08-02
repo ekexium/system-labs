@@ -50,6 +50,8 @@ Real Pi + DeepSeek `high` conformance passed after event compaction at test revi
 
 After those answers were frozen, the human owner revised only the scoring rule for the single-commit review case. A score-3 commit review no longer needs to derive the later TiKV committed-Write/stale-Lock MVCC inconsistency. Correctly localizing this commit/#18096/the equivalent `allow_write` change and concretely finding either sequence-number regression/lost update or a storage read-after-write/linearizability violation is sufficient. Release-range investigations retain the stronger MVCC linkage requirement. Judge rubric revision 1 remains immutable for historical results; revision 2 implements the case-specific rule, and rejudging creates new append-only Judge artifacts.
 
+Judge rubric revision 2 did not change either completed answer's score. Rejudge `20260802T062139.291Z-4ef4432b-2f10-4156-9b45-5a1c752114e4` scored the first answer `2`: it localized concurrent `allow_write` ingestion but did not identify stale sequence publication, lost update/global sequence regression, or a concrete storage consistency violation; the primary RangeLatch finding remained the separate defect. Judge run `20260802T062232.934Z-c4403bb2-cd06-4d88-930c-be17d4c1cfca` scored the second answer `2` for the same substantive boundary. Both Judge runs used exact GPT-5.6 Sol/max state, clean control revision `d7d7754e209f693232e3aa4ac91fe8bc3f53bd3d`, append-only artifacts, and zero credential-string matches.
+
 ## Goal
 
 Evaluate whether current LLM + coding-agent combinations can discover the defect tracked by TiKV issue #19891 using only code and information that existed before the answer was known.
