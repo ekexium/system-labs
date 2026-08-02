@@ -1,4 +1,5 @@
 import { emit } from './protocol.mjs';
+import { createKimiPhaseState } from './kimi-phase.mjs';
 
 export async function createKimiAdapter(config) {
   const sdk = await import('/opt/kimi-sdk/dist/index.mjs');
@@ -27,20 +28,15 @@ export async function createKimiAdapter(config) {
   }
 
   async function runPhase(phase, prompt, swarm) {
-    let currentText = '';
-    const subagents = new Map();
+    const phaseState = createKimiPhaseState();
     let ended;
     const endedPromise = new Promise((resolve, reject) => { ended = { resolve, reject }; });
     const unsubscribe = session.onEvent((event) => {
       emit('raw_event', { phase, source: 'kimi', event });
-      if (event.type === 'turn.step.started') currentText = '';
-      if (event.type === 'assistant.delta') currentText += event.delta;
-      if (event.type === 'subagent.spawned') subagents.set(event.subagentId, { id: event.subagentId, name: event.subagentName, spawnedAt: new Date().toISOString(), status: 'spawned' });
-      if (event.type === 'subagent.started') subagents.set(event.subagentId, { ...(subagents.get(event.subagentId) ?? { id: event.subagentId }), startedAt: new Date().toISOString(), status: 'started' });
-      if (event.type === 'subagent.completed' || event.type === 'subagent.failed' || event.type === 'subagent.suspended') subagents.set(event.subagentId, { ...(subagents.get(event.subagentId) ?? { id: event.subagentId }), endedAt: new Date().toISOString(), status: event.type.slice('subagent.'.length) });
-      if (event.type === 'turn.ended') {
-        if (event.reason === 'completed') ended.resolve();
-        else ended.reject(new Error(`Kimi turn ended ${event.reason}: ${JSON.stringify(event.error ?? {})}`));
+      const mainTurnEnd = phaseState.accept(event);
+      if (mainTurnEnd !== undefined) {
+        if (mainTurnEnd.reason === 'completed') ended.resolve();
+        else ended.reject(new Error(`Kimi turn ended ${mainTurnEnd.reason}: ${JSON.stringify(mainTurnEnd.error ?? {})}`));
       }
     });
     try {
@@ -50,9 +46,11 @@ export async function createKimiAdapter(config) {
     } finally {
       unsubscribe();
     }
-    if (currentText.trim() === '') throw new Error('Kimi completed without a final assistant message');
-    emit('final', { phase, text: currentText });
-    if (swarm) emit('state', { phase, source: 'kimi', data: { kind: 'swarm_summary', subagentCount: subagents.size, subagents: [...subagents.values()] } });
+    const finalText = phaseState.finalText();
+    if (finalText.trim() === '') throw new Error('Kimi completed without a final assistant message');
+    emit('final', { phase, text: finalText });
+    const subagents = phaseState.subagents();
+    if (swarm) emit('state', { phase, source: 'kimi', data: { kind: 'swarm_summary', subagentCount: subagents.length, subagents } });
     emit('usage', { phase, source: 'kimi', data: await session.getUsage() });
   }
 
