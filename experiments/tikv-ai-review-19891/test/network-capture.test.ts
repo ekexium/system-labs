@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { splitTsharkFields, tsharkFieldsCommand } from '../src/control/network-capture.js';
+import { providerSuffixes, splitTsharkFields, tsharkFieldsCommand } from '../src/control/network-capture.js';
+import type { AgentDefinition } from '../src/shared/types.js';
+
+const CODEX_AGENT: AgentDefinition = {
+  id: 'codex-gpt-5.6-sol',
+  adapter: 'codex',
+  model: 'gpt-5.6-sol',
+  supportedThinking: ['high', 'max', 'ultra'],
+};
 
 test('tshark capture requests its documented tab separator', () => {
   const command = tsharkFieldsCommand();
@@ -16,4 +24,10 @@ test('tshark field parsing rejects malformed separators instead of inventing emp
     () => splitTsharkFields(valid.replaceAll('\t', '\\')),
     /emitted 1 fields, expected 10/,
   );
+});
+
+test('Codex provider classification includes its observed OpenAI content endpoints', () => {
+  assert.deepEqual(providerSuffixes(CODEX_AGENT), [
+    'openai.com', 'chatgpt.com', 'oaiusercontent.com',
+  ]);
 });

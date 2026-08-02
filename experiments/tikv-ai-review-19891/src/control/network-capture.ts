@@ -26,13 +26,13 @@ interface NetworkRecord {
 
 const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly string[]>> = {
   pi: [],
-  codex: ['openai.com', 'chatgpt.com'],
+  codex: ['openai.com', 'chatgpt.com', 'oaiusercontent.com'],
   'kimi-normal': ['kimi.com', 'moonshot.cn'],
   'kimi-swarm': ['kimi.com', 'moonshot.cn'],
   mock: [],
 };
 
-function providerSuffixes(agent: AgentDefinition): readonly string[] {
+export function providerSuffixes(agent: AgentDefinition): readonly string[] {
   if (agent.adapter === 'pi') {
     if (agent.model.startsWith('deepseek/')) return ['deepseek.com'];
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com'];

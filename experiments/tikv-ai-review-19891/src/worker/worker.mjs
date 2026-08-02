@@ -5,6 +5,8 @@ import { createKimiAdapter } from './kimi-adapter.mjs';
 import { createPiAdapter } from './pi-adapter.mjs';
 
 const config = JSON.parse(process.env.BENCH_WORKER_CONFIG ?? '{}');
+const workspaceRoot = process.env.BENCH_WORKSPACE_ROOT ?? '/workspace';
+const tikvWorkspace = `${workspaceRoot}/tikv`;
 const offlineEnv = {
   CARGO_NET_OFFLINE: 'true', CARGO_HTTP_CHECK_REVOKE: 'false',
   GOPROXY: 'off', GOSUMDB: 'off', GONOSUMDB: '*', GOPRIVATE: '*',
@@ -23,23 +25,28 @@ function codexAdapter() {
   async function phase(name, prompt) {
     let final;
     let finalEmitted = false;
+    let turnCompleted = false;
     let usage;
     const args = name === 'main'
-      ? ['exec', ...common, '--cd', '/workspace/tikv', '--add-dir', '/workspace', prompt]
+      ? ['exec', ...common, '--cd', tikvWorkspace, '--add-dir', workspaceRoot, prompt]
       : ['exec', 'resume', ...common, threadId, prompt];
-    await runJsonlProcess({ command: 'codex', args, cwd: '/workspace/tikv', env: offlineEnv, source: 'codex', phase: name,
+    await runJsonlProcess({ command: 'codex', args, cwd: tikvWorkspace, env: offlineEnv, source: 'codex', phase: name,
       onEvent(event) {
         if (event.type === 'thread.started' && typeof event.thread_id === 'string') threadId = event.thread_id;
         if (event.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') {
           final = event.item.text;
-          if (!finalEmitted) { finalEmitted = true; emit('final', { phase: name, text: final }); }
         }
-        if (event.type === 'turn.completed') usage = event.usage;
+        if (event.type === 'turn.completed') {
+          turnCompleted = true;
+          usage = event.usage;
+          if (final) { finalEmitted = true; emit('final', { phase: name, text: final }); }
+        }
       },
     });
     if (name === 'main' && !threadId) throw new Error('Codex did not report a thread id');
+    if (!turnCompleted) throw new Error('Codex did not report a completed turn');
     if (!final) throw new Error('Codex completed without a final agent message');
-    if (!finalEmitted) emit('final', { phase: name, text: final });
+    if (!finalEmitted) throw new Error('Codex completed a turn without emitting its final answer');
     emit('usage', { phase: name, source: 'codex', data: usage ?? null });
   }
   return { runMain: (prompt) => phase('main', prompt), runPostflight: (prompt) => phase('postflight', prompt), close: async () => {} };

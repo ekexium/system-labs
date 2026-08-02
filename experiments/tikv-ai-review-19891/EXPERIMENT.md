@@ -26,6 +26,8 @@ Completed and unit-tested without paid model calls:
 
 Staged Pi + DeepSeek `high` conformance passed on 2026-08-02 after two pre-gate defects were found and corrected. The first attempt failed before adapter initialization because authentication installation recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. The second reached DeepSeek, but an invalid tshark separator dropped destination fields and retained connections as unexpected `unknown:0`. The corrected run at test revision `bca0f9b4b114747e282e58e6fdc0bcd74ddbb0bd` validated exact model/thinking state, tool start/result, non-null usage, first-final freeze, same-session postflight, unchanged auth writeback, clean workspace and container removal, and zero credential-string matches across all artifact files. Its sealed main-task network audit contained the expected `api.deepseek.com` DNS query/answer, TCP connection, and TLS SNI records with no unexpected egress. Other real providers and configured thinking levels remain gated.
 
+The first Codex `high` attempt reached the provider and used the same thread for postflight, but did not pass conformance. Codex CLI emits both progress updates and the terminal answer as completed `agent_message` items, so freezing the first such item captured commentary before the required tool call. It also uses observed `*.oaiusercontent.com` provider content endpoints, which were initially retained as unexpected egress. The adapter now buffers the latest agent message and freezes it only when `turn.completed` arrives; provider classification includes only the additionally observed `oaiusercontent.com` suffix. Revalidation is pending.
+
 Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, and full Docker mock conformance. Not yet complete: staged real-provider adapter conformance. It remains a gate before any benchmark trial.
 
 ## Goal
@@ -373,6 +375,8 @@ Use each agent's machine-readable interface:
 - Pi: RPC/JSON events;
 - Codex: `codex exec --json`, with session resume for postflight;
 - Kimi Code: official Node SDK/event stream; Swarm via `session.swarm()`.
+
+Codex completed `agent_message` items are not individually final: the CLI uses them for progress updates as well as the terminal response. For each invocation, retain the latest completed agent message and emit the frozen answer only at `turn.completed`; require both events and never freeze the first progress message.
 
 Do not modify upstream agents. Implement a thin adapter around each.
 

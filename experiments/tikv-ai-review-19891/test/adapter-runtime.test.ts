@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
@@ -63,4 +66,62 @@ test('mock worker delivers prompts, tool events, usage, postflight, and clean te
   const normalized = events.flatMap(normalizeRawEvent);
   assert.ok(normalized.some((event) => event.type === 'tool_start'));
   assert.ok(normalized.some((event) => event.type === 'tool_end'));
+});
+
+test('Codex worker freezes the last agent message when the turn completes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'tikv-19891-codex-test-'));
+  try {
+    await mkdir(join(root, 'tikv'));
+    const codex = join(root, 'codex');
+    await writeFile(codex, `#!/bin/sh
+case " $* " in
+  *" resume "*)
+    printf '%s\\n' '{"type":"thread.started","thread_id":"thread-1"}'
+    printf '%s\\n' '{"type":"turn.started"}'
+    printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"CONFORMANCE_POSTFLIGHT_OK"}}'
+    printf '%s\\n' '{"type":"turn.completed","usage":{"input_tokens":2,"output_tokens":1}}'
+    ;;
+  *)
+    printf '%s\\n' '{"type":"thread.started","thread_id":"thread-1"}'
+    printf '%s\\n' '{"type":"turn.started"}'
+    printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"progress before tool"}}'
+    printf '%s\\n' '{"type":"item.started","item":{"id":"tool-1","type":"command_execution"}}'
+    printf '%s\\n' '{"type":"item.completed","item":{"id":"tool-1","type":"command_execution","status":"completed"}}'
+    printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"CONFORMANCE_MAIN_OK"}}'
+    printf '%s\\n' '{"type":"turn.completed","usage":{"input_tokens":2,"output_tokens":1}}'
+    ;;
+esac
+`);
+    await chmod(codex, 0o700);
+    const child = spawn(process.execPath, [projectPath('src/worker/worker.mjs')], {
+      env: {
+        ...process.env,
+        PATH: `${root}:${process.env.PATH ?? ''}`,
+        BENCH_WORKSPACE_ROOT: root,
+        BENCH_WORKER_CONFIG: JSON.stringify({ adapter: 'codex', model: 'gpt-5.6-sol', thinking: 'high' }),
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const exitCode = new Promise<number | null>((resolve) => child.once('close', resolve));
+    const events: WorkerEnvelope[] = [];
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    lines.on('line', (line) => events.push(parseWorkerEnvelope(line)));
+    await waitFor(events, (event) => event.type === 'ready');
+    child.stdin.write(`${JSON.stringify({ type: 'run_main', prompt: 'fixture' })}\n`);
+    await waitFor(events, (event) => event.type === 'state' && event.phase === 'main');
+    const mainFinals = events.filter((event) => event.type === 'final' && event.phase === 'main');
+    assert.deepEqual(mainFinals.map((event) => event.text), ['CONFORMANCE_MAIN_OK']);
+    child.stdin.write(`${JSON.stringify({ type: 'run_postflight', prompt: 'fixture-postflight' })}\n`);
+    await waitFor(events, (event) => event.type === 'state' && event.phase === 'postflight');
+    child.stdin.write(`${JSON.stringify({ type: 'close' })}\n`);
+    await waitFor(events, (event) => event.type === 'done');
+    child.stdin.end();
+    assert.equal(await exitCode, 0);
+    assert.deepEqual(
+      events.filter((event) => event.type === 'final').map((event) => event.text),
+      ['CONFORMANCE_MAIN_OK', 'CONFORMANCE_POSTFLIGHT_OK'],
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
