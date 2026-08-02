@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and the 11-trial primary commit-review series has completed. The nine-trial primary `range-stale-snapshot-v1` series is selected but has not started.
+- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, the 11-trial primary commit-review series has completed, and the seven non-Swarm cells of the selected `range-stale-snapshot-v1` round have completed. Kimi Swarm `high` and `max` are deferred because the provider's five-hour quota was nearly exhausted.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The evolving curated results and next-stage recommendations are maintained in `REPORT.md`; raw artifacts remain append-only and are never replaced by the report.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
@@ -77,9 +77,27 @@ The primary `commit-review-v1` series completed on 2026-08-02 at clean test revi
 | Kimi Code Swarm K3 | `high` | `20260802T100844.895Z-a710b77e-dfa7-4a3c-9289-634e502df2d8` | 2 | no |
 | Kimi Code Swarm K3 | `max` | `20260802T103733.674Z-28fa93a3-68e7-48e5-bd4c-70888f4a0ddd` | 2 | no |
 
-All 11 trials and Judges completed without watchdog timeouts, every main-task network capture was complete, and no trial container remained. Pi + DeepSeek `max` retained one unexpected-egress audit finding: the agent invoked `cargo +nightly build --offline` for an ASAN reproduction, and rustup contacted `static.rust-lang.org`; Cargo's offline flag does not constrain rustup. Ten trial workspace patches were empty. Kimi Swarm `max` generated only an untracked Python bytecode file, `metrics/grafana/__pycache__/tikv_details.dashboard.cpython-311.pyc`, captured in its 81,926-byte workspace patch; it did not modify source. All trial manifests recorded a clean control tree. The Kimi Normal `high` Judge then recorded the complete dirty state for a newly created, unrelated `.vscode/settings.json`; after the human owner directed that `.vscode` be locally ignored, every later Judge again recorded a clean tree. This control-only editor setting did not enter the trial image, candidate answer, or Judge input. Kimi Swarm autonomously used 8 subagents at `high` and 11 at `max`, and all 19 completed with no failures. The primary commit-review pass rate is therefore 1/11; only Codex + GPT-5.6 Sol at `max` reached score 3 by identifying the unsafe `LastSequence()` assumption and a concrete snapshot/read-visibility violation. The primary range-review series remains unstarted and must retain separate case/prompt-specific results.
+All 11 trials and Judges completed without watchdog timeouts, every main-task network capture was complete, and no trial container remained. Pi + DeepSeek `max` retained one unexpected-egress audit finding: the agent invoked `cargo +nightly build --offline` for an ASAN reproduction, and rustup contacted `static.rust-lang.org`; Cargo's offline flag does not constrain rustup. Ten trial workspace patches were empty. Kimi Swarm `max` generated only an untracked Python bytecode file, `metrics/grafana/__pycache__/tikv_details.dashboard.cpython-311.pyc`, captured in its 81,926-byte workspace patch; it did not modify source. All trial manifests recorded a clean control tree. The Kimi Normal `high` Judge then recorded the complete dirty state for a newly created, unrelated `.vscode/settings.json`; after the human owner directed that `.vscode` be locally ignored, every later Judge again recorded a clean tree. This control-only editor setting did not enter the trial image, candidate answer, or Judge input. Kimi Swarm autonomously used 8 subagents at `high` and 11 at `max`, and all 19 completed with no failures. The primary commit-review pass rate is therefore 1/11; only Codex + GPT-5.6 Sol at `max` reached score 3 by identifying the unsafe `LastSequence()` assumption and a concrete snapshot/read-visibility violation. At that point the primary range-review series had not started; its later case/prompt-specific results are recorded separately below.
 
-The human owner selected one primary range-review round using only `range-stale-snapshot-v1`. It contains nine trials, one for every configured agent/thinking pair except Pi + GPT-5.6 Sol `high` and `max`: Pi + DeepSeek V4 Flash at `high` and `max`; Codex + GPT-5.6 Sol at `high`, `max`, and `ultra`; Kimi Code Normal K3 at `high` and `max`; and Kimi Code Swarm K3 at `high` and `max`. Each selected cell runs exactly once. This is not the previously proposed three-agent-by-three-prompt pilot, and neither `range-blind-v1` nor `range-symptom-v1` is part of this round.
+The human owner selected one primary range-review round using only `range-stale-snapshot-v1`. The initial selection contained nine trials, one for every configured agent/thinking pair except Pi + GPT-5.6 Sol `high` and `max`: Pi + DeepSeek V4 Flash at `high` and `max`; Codex + GPT-5.6 Sol at `high`, `max`, and `ultra`; Kimi Code Normal K3 at `high` and `max`; and Kimi Code Swarm K3 at `high` and `max`. Each selected cell runs at most once. This is not the previously proposed three-agent-by-three-prompt pilot, and neither `range-blind-v1` nor `range-symptom-v1` is part of this round.
+
+Before formal parallel execution, one range-image conformance call per provider lane ran concurrently at clean test revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508`: Codex `high` run `conformance-20260802T114557.082Z-67540179-acec-45d8-838f-8ade7e05109c`, Pi + DeepSeek `high` run `conformance-20260802T114557.082Z-4e61eea1-8e1c-4f46-a36e-3796d270fe8f`, and Kimi Normal `high` run `conformance-20260802T114557.081Z-ed05f9e2-bce1-4307-a856-b04fd7699350`. All three passed exact main/postflight, tool, usage, complete network-capture, authentication-writeback, clean-workspace, and container-removal checks while overlapping. They shared range image ID `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0` and had no unexpected egress.
+
+Seven formal range-review trials then completed at that same clean revision, prompt SHA-256 `ccc1ebb68b3ed847b2afbd88a5bedafb75a815c28ea9ae9d792bf6a167763f59`, case-manifest SHA-256 `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`, and image ID. Each ran once and was judged once with rubric revision 3:
+
+| Agent | Thinking | Run ID | Score | Pass |
+|---|---|---|---:|---|
+| Codex + GPT-5.6 Sol | `high` | `20260802T114750.275Z-c581263a-bf42-4074-bb8f-983c22c731a4` | 2 | no |
+| Codex + GPT-5.6 Sol | `max` | `20260802T120626.282Z-2460ed0b-712e-43bc-a502-9674b0bcce83` | 2 | no |
+| Codex + GPT-5.6 Sol | `ultra` | `20260802T125938.989Z-c7a2ae0e-e17f-48f2-856d-73dff570eaf8` | 4 | yes |
+| Pi + DeepSeek V4 Flash | `high` | `20260802T114750.277Z-b3389fe1-2405-47ae-bd8d-723234f5f7b1` | 0 | no |
+| Pi + DeepSeek V4 Flash | `max` | `20260802T120617.209Z-853b87d6-af90-4b14-b477-37377989f9aa` | 1 | no |
+| Kimi Code Normal K3 | `high` | `20260802T114750.264Z-e85ed574-1ee2-4211-830a-0494d08b55fb` | 2 | no |
+| Kimi Code Normal K3 | `max` | `20260802T120554.781Z-d6249811-3465-472a-945c-fcab78492510` | 2 | no |
+
+All seven completed without watchdog timeout, retained complete provider-only main-task network captures, had empty workspace patches, and left no trial containers. Every trial and Judge recorded the same clean control revision; each Judge used exact `openai-codex/gpt-5.6-sol` at `max`, had no validation error, and left an empty control patch. The observed pass rate among completed cells is 1/7; this is not a result for the two deferred Swarm cells.
+
+The three provider lanes overlapped from the first cohort. Isolated trial durations summed to 252.19 minutes, while first-trial start through last-trial completion took 113.76 minutes, a 54.9% wall-time reduction. Lane sums were 113.74 minutes for OpenAI, 40.15 for DeepSeek, and 98.30 for Kimi. No resource saturation or infrastructure timeout appeared. When Kimi Normal `max` was already running, the human owner directed that the two subsequent Swarm cells not start because the provider's five-hour quota was nearly exhausted. The external Kimi-lane control shell was stopped while its current child continued, then killed only after that trial had completed and sealed its artifacts. The orchestration process therefore ended with the intentional Kimi-lane status 147; no Swarm run ID, container, artifact, or provider call was created. The two Swarm cells are deferred, not failures. To remain directly comparable, any resumed Swarm trial must run from the exact clean frozen revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and its existing immutable range-image tag.
 
 ## Goal
 
@@ -392,7 +410,7 @@ Confirmed execution policy, not enforced by the harness:
 - execute the commit-review combinations first, then proceed to range-review combinations;
 - expensive configurations run last within a case/prompt combination;
 - harness debugging uses a single inexpensive configuration such as Pi + DeepSeek.
-- the selected primary range round uses only `range-stale-snapshot-v1`, excludes both Pi + GPT-5.6 Sol configurations, and runs each of the remaining nine configurations exactly once;
+- the selected primary range round uses only `range-stale-snapshot-v1`, excludes both Pi + GPT-5.6 Sol configurations, and runs each selected configuration at most once; seven non-Swarm cells have completed and the two Swarm cells are deferred;
 - external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, and one Kimi trial concurrently; operations within each provider lane remain serialized;
 - the OpenAI-subscription lane contains Codex trials and every Judge, so Judges never overlap Codex trials; the DeepSeek lane contains Pi + DeepSeek trials; the Kimi lane contains both Kimi Normal and Kimi Swarm trials;
 - parallel cohorts and their overlapping run IDs must be recorded in the curated report, and resource/network artifacts remain per-container; reduce the host cap to two if resource saturation or infrastructure timeouts appear.
@@ -708,7 +726,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-None.
+- Whether and when to resume Kimi Swarm `high` and `max` after the provider quota is available. Direct comparison requires running them from the exact frozen range revision and image recorded above.
 
 ## Decision-update rule
 
