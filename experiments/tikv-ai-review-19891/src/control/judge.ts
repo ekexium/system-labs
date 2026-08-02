@@ -28,6 +28,33 @@ export interface JudgeInvocationResult {
   readonly events: readonly unknown[];
 }
 
+export async function createJudgeResourceLoader(input: {
+  readonly cwd: string;
+  readonly agentDir: string;
+  readonly settingsManager: SettingsManager;
+  readonly systemPrompt: string;
+}): Promise<DefaultResourceLoader> {
+  const resourceLoader = new DefaultResourceLoader({
+    cwd: input.cwd,
+    agentDir: input.agentDir,
+    settingsManager: input.settingsManager,
+    noExtensions: true,
+    noSkills: true,
+    noPromptTemplates: true,
+    noThemes: true,
+    noContextFiles: true,
+    systemPromptOverride: () => input.systemPrompt,
+    appendSystemPromptOverride: () => [],
+    extensionsOverride: (base) => ({
+      ...base,
+      extensions: [],
+      errors: [],
+    }),
+  });
+  await resourceLoader.reload();
+  return resourceLoader;
+}
+
 function toJsonSafe(value: unknown): unknown {
   return JSON.parse(
     JSON.stringify(value, (_key, item: unknown) =>
@@ -65,24 +92,12 @@ export async function invokeFixedJudge(input: {
     const settingsManager = SettingsManager.inMemory({
       compaction: { enabled: false },
     });
-    const resourceLoader = new DefaultResourceLoader({
+    const resourceLoader = await createJudgeResourceLoader({
       cwd,
       agentDir,
       settingsManager,
-      noExtensions: true,
-      noSkills: true,
-      noPromptTemplates: true,
-      noThemes: true,
-      noContextFiles: true,
       systemPrompt: prompts.system,
-      appendSystemPromptOverride: () => [],
-      extensionsOverride: (base) => ({
-        ...base,
-        extensions: [],
-        errors: [],
-      }),
     });
-    await resourceLoader.reload();
 
     ({ session } = await createAgentSession({
       cwd,

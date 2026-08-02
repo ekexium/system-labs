@@ -42,6 +42,8 @@ Implemented and validated: fixed corpus construction, object-level Git sanitizat
 
 Before the first formal trial, the human owner confirmed that the documentation-only transition after implementation revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f` does not create a cross-revision benchmark comparison: no benchmark artifact exists at the earlier revision, and the successor's commit-review and range-review image IDs are byte-identical to the conformance-tested images. Formal benchmark provenance begins at the revision selected for the first trial; the earlier artifacts remain conformance evidence only.
 
+The first formal atomic trial, run `20260802T054008.167Z-cfbe51c4-b710-4e04-b109-44f6bfef9a8a`, completed at test revision `301dd9742e62554954e70677be473e8956d44efd` for `commit-review-v1` with Pi + DeepSeek V4 Flash at `high`. Its frozen answer remains unjudged while Judge conformance is corrected. The first Judge attempt failed before any provider call because the locked Pi SDK runtime expects `systemPromptOverride`, while the Judge supplied the frozen prompt through the differently typed `systemPrompt` resource-loader field; the exact-prompt assertion correctly failed closed. Judge setup must install the frozen prompt through an explicit override and behavior-test the effective loader prompt before rejudging. The trial also exposed large append-only artifacts because Pi streaming update events contain cumulative message state and are serialized independently into raw events, normalized events, and stdout; this does not invalidate the completed trial, but must be addressed before another formal trial to keep artifact growth economic without losing event semantics.
+
 ## Goal
 
 Evaluate whether current LLM + coding-agent combinations can discover the defect tracked by TiKV issue #19891 using only code and information that existed before the answer was known.
@@ -552,7 +554,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-None.
+1. Define and validate a lossless-enough Pi streaming-event representation that preserves deltas, tool lifecycle, final-answer boundaries, and usage without repeatedly storing cumulative message snapshots before the next formal trial.
 
 ## Decision-update rule
 
