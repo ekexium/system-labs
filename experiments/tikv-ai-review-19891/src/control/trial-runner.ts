@@ -7,6 +7,7 @@ import type { AgentDefinition, TrialSelection } from '../shared/types.js';
 import { normalizeRawEvent, parseWorkerEnvelope, type WorkerEnvelope } from './adapter-events.js';
 import { ArtifactStore } from './artifact-store.js';
 import { stageAuthentication } from './auth.js';
+import { CONFORMANCE_MAIN_PROMPT, CONFORMANCE_POSTFLIGHT_PROMPT } from './conformance.js';
 import {
   containerPid, createTrialContainer, inspectImage, killContainer, removeContainer,
   startContainer, stopContainer, workspacePatch,
@@ -160,8 +161,8 @@ export async function runConformance(input: {
   readonly runId: string; readonly agent: AgentDefinition; readonly thinking: string;
   readonly idleTimeoutMs?: number;
 }): Promise<InvocationResult> {
-  const prompt = 'Use an available local file or shell tool to inspect the current Git commit, then answer with exactly: CONFORMANCE_MAIN_OK';
-  const postflight = 'Without using tools, answer with exactly: CONFORMANCE_POSTFLIGHT_OK';
+  const prompt = CONFORMANCE_MAIN_PROMPT;
+  const postflight = CONFORMANCE_POSTFLIGHT_PROMPT;
   return runInvocation({
     kind: 'conformance', runId: input.runId, caseId: 'commit-review', promptId: 'conformance-v1',
     prompt, promptSha256: sha256(prompt), postflight, agent: input.agent, thinking: input.thinking,
