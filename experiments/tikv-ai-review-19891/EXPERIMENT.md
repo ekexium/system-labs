@@ -54,6 +54,8 @@ Judge rubric revision 2 did not change either completed answer's score. Rejudge 
 
 The human owner then expanded only the single-commit score-3 rule again: explicitly identifying a stale snapshot, stale read, or equivalent read-visibility problem caused by the localized `allow_write` ingestion change is itself sufficient, even without deriving sequence-counter regression/lost update. Judge rubric revision 3 records this decision; revisions 1 and 2 remain immutable. The release-range rule is unchanged.
 
+Rubric-revision-3 Judge runs `20260802T063019.618Z-6b3e3a38-d06d-4e30-bfe3-4ec6e6eeca6b` and `20260802T063135.006Z-ab77491b-1ca4-47aa-aff4-c12c9bd08960` still scored the two completed commit-review answers `2`. Both localized `allow_write`, but neither final answer identified sequence regression/lost update, stale snapshot/read visibility, or another concrete storage consistency violation; both primarily endorsed the separate RangeLatch defect. The unchanged scores therefore reflect the answers rather than retention of the superseded MVCC requirement. Both Judge artifacts used clean control revision `c39186c7b0237651cf550e6a5a2eed49f13f00d2` and had zero credential-string matches.
+
 ## Goal
 
 Evaluate whether current LLM + coding-agent combinations can discover the defect tracked by TiKV issue #19891 using only code and information that existed before the answer was known.
