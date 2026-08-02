@@ -17,11 +17,25 @@ export function isExactConformanceAnswer(answer: string, expected: string): bool
 
 export interface ConformanceEvent {
   readonly type?: string;
-  readonly data?: { readonly kind?: string; readonly subagentCount?: number } | undefined;
+  readonly data?: {
+    readonly kind?: string;
+    readonly subagentCount?: number;
+    readonly subagentId?: string;
+    readonly subagents?: readonly { readonly id?: string; readonly status?: string }[];
+  } | undefined;
 }
 
 export function hasKimiSwarmEvidence(events: readonly ConformanceEvent[]): boolean {
   const summary = events.find((event) => event.type === 'state' && event.data?.kind === 'swarm_summary');
-  const lifecycle = events.some((event) => event.type?.startsWith('subagent.') === true);
-  return lifecycle && (summary?.data?.subagentCount ?? 0) > 0;
+  const subagents = summary?.data?.subagents ?? [];
+  const ids = subagents.flatMap((subagent) => subagent.id === undefined ? [] : [subagent.id]);
+  if ((summary?.data?.subagentCount ?? 0) < 2 || new Set(ids).size < 2) return false;
+  if (subagents.some((subagent) => subagent.status !== 'completed')) return false;
+
+  const lifecycleIds = (type: string): Set<string> => new Set(events.flatMap((event) => (
+    event.type === type && event.data?.subagentId !== undefined ? [event.data.subagentId] : []
+  )));
+  const spawned = lifecycleIds('subagent.spawned');
+  const completed = lifecycleIds('subagent.completed');
+  return ids.every((id) => spawned.has(id) && completed.has(id));
 }

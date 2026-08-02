@@ -23,10 +23,29 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
   assert.match(CONFORMANCE_SWARM_PROMPT, /start two read-only subagents in parallel/);
 });
 
-test('Swarm conformance requires both lifecycle events and a non-empty summary', () => {
-  const lifecycle = { type: 'subagent.started' };
-  const nonEmptySummary = { type: 'state', data: { kind: 'swarm_summary', subagentCount: 2 } };
-  assert.equal(hasKimiSwarmEvidence([lifecycle, nonEmptySummary]), true);
-  assert.equal(hasKimiSwarmEvidence([{ type: 'state', data: { kind: 'swarm_summary', subagentCount: 0 } }]), false);
-  assert.equal(hasKimiSwarmEvidence([nonEmptySummary]), false);
+test('Swarm conformance requires at least two distinct completed subagents', () => {
+  const completeFixture = [
+    { type: 'subagent.spawned', data: { subagentId: 'agent-0' } },
+    { type: 'subagent.spawned', data: { subagentId: 'agent-1' } },
+    { type: 'subagent.completed', data: { subagentId: 'agent-0' } },
+    { type: 'subagent.completed', data: { subagentId: 'agent-1' } },
+    {
+      type: 'state',
+      data: {
+        kind: 'swarm_summary',
+        subagentCount: 2,
+        subagents: [
+          { id: 'agent-0', status: 'completed' },
+          { id: 'agent-1', status: 'completed' },
+        ],
+      },
+    },
+  ];
+  assert.equal(hasKimiSwarmEvidence(completeFixture), true);
+  assert.equal(hasKimiSwarmEvidence(completeFixture.filter((event) => event.data?.subagentId !== 'agent-1')), false);
+  assert.equal(hasKimiSwarmEvidence(completeFixture.map((event) => (
+    event.type === 'state'
+      ? { ...event, data: { ...event.data, subagents: [{ id: 'agent-0', status: 'completed' }, { id: 'agent-1', status: 'failed' }] } }
+      : event
+  ))), false);
 });
