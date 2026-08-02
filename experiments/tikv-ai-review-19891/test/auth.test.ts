@@ -35,7 +35,7 @@ test('authentication install uses canonical provider homes and scopes permission
     await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
     await mkdir(fakeBin);
     await writeFile(join(fakeHome, '.pi/agent/auth.json'), '{"deepseek":{"key":"secret"}}\n');
-    await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token"}\n');
+    await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     const fakeDocker = join(fakeBin, 'docker');
     await writeFile(
@@ -55,6 +55,8 @@ test('authentication install uses canonical provider homes and scopes permission
     }
     const stagedKimi = await stageAuthentication(KIMI_AGENT);
     assert.equal(stagedKimi.description.source, '~/.kimi-code/credentials/kimi-code.json');
+    assert.equal(stagedKimi.secretMaterial.length, 3);
+    assert.equal(JSON.stringify(stagedKimi.secretMaterial).includes('kimi-code'), false);
     try {
       await stagedKimi.install('trial-container');
     } finally {

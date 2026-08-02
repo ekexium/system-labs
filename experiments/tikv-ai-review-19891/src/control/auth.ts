@@ -133,6 +133,11 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
 async function stageKimi(root: string, home: string): Promise<StagedAuthentication> {
   const hostPath = join(homedir(), '.kimi-code/credentials/kimi-code.json');
   const credential = await readJson(hostPath);
+  const accessToken = credential.access_token;
+  const refreshToken = credential.refresh_token;
+  if (typeof accessToken !== 'string' || accessToken === '' || typeof refreshToken !== 'string' || refreshToken === '') {
+    throw new Error('Kimi credential must contain non-empty access_token and refresh_token strings');
+  }
   const kimi = join(home, '.kimi-code');
   await mkdir(join(kimi, 'credentials'), { recursive: true, mode: 0o700 });
   await writeFile(join(kimi, 'credentials/kimi-code.json'), `${JSON.stringify(credential, null, 2)}\n`, { mode: 0o600 });
@@ -140,7 +145,7 @@ async function stageKimi(root: string, home: string): Promise<StagedAuthenticati
   await writeFile(join(kimi, 'device_id'), deviceId, { mode: 0o600 });
   await writeFile(join(kimi, 'config.toml'), kimiConfig(), { mode: 0o600 });
   return {
-    root, secretMaterial: [credential, deviceId.trim()], environment: { KIMI_CODE_HOME: '/home/node/.kimi-code', KIMI_TELEMETRY_DISABLED: '1' },
+    root, secretMaterial: [accessToken, refreshToken, deviceId.trim()], environment: { KIMI_CODE_HOME: '/home/node/.kimi-code', KIMI_TELEMETRY_DISABLED: '1' },
     description: { kind: 'kimi-code:oauth', source: '~/.kimi-code/credentials/kimi-code.json', stagedFiles: ['.kimi-code/credentials/kimi-code.json', '.kimi-code/device_id', '.kimi-code/config.toml'], refreshWriteback: 'atomic-file-replace' },
     install: (container) => install(root, container, '.kimi-code'),
     writeBack: async (container) => {
