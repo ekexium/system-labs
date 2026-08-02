@@ -14,7 +14,14 @@ const PI_AGENT: AgentDefinition = {
   supportedThinking: ['high', 'max'],
 };
 
-test('authentication install normalizes only the staged provider directory as node', async () => {
+const KIMI_AGENT: AgentDefinition = {
+  id: 'kimi-code-normal-k3',
+  adapter: 'kimi-normal',
+  model: 'kimi-code/k3',
+  supportedThinking: ['high', 'max'],
+};
+
+test('authentication install uses canonical provider homes and scopes permissions as node', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-auth-test-'));
   const fakeHome = join(root, 'home');
   const fakeBin = join(root, 'bin');
@@ -25,8 +32,11 @@ test('authentication install normalizes only the staged provider directory as no
 
   try {
     await mkdir(join(fakeHome, '.pi/agent'), { recursive: true });
+    await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
     await mkdir(fakeBin);
     await writeFile(join(fakeHome, '.pi/agent/auth.json'), '{"deepseek":{"key":"secret"}}\n');
+    await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token"}\n');
+    await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     const fakeDocker = join(fakeBin, 'docker');
     await writeFile(
       fakeDocker,
@@ -43,12 +53,19 @@ test('authentication install normalizes only the staged provider directory as no
     } finally {
       await staged.dispose();
     }
+    const stagedKimi = await stageAuthentication(KIMI_AGENT);
+    assert.equal(stagedKimi.description.source, '~/.kimi-code/credentials/kimi-code.json');
+    try {
+      await stagedKimi.install('trial-container');
+    } finally {
+      await stagedKimi.dispose();
+    }
 
     const calls = (await readFile(dockerLog, 'utf8'))
       .trim()
       .split('\n')
       .map((line) => line.split('\x1f').filter(Boolean));
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 6);
     assert.equal(calls[0]?.[0], 'cp');
     assert.deepEqual(calls[1], [
       'exec', '--user', 'node', 'trial-container',
@@ -57,6 +74,15 @@ test('authentication install normalizes only the staged provider directory as no
     assert.deepEqual(calls[2], [
       'exec', '--user', 'node', 'trial-container',
       'find', '/home/node/.pi', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+    ]);
+    assert.equal(calls[3]?.[0], 'cp');
+    assert.deepEqual(calls[4], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.kimi-code', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+    ]);
+    assert.deepEqual(calls[5], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.kimi-code', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
     ]);
   } finally {
     if (originalHome === undefined) delete process.env.HOME;

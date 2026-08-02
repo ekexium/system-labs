@@ -4,8 +4,8 @@ export async function createKimiAdapter(config) {
   const sdk = await import('/opt/kimi-sdk/dist/index.mjs');
   const telemetry = { track() {}, withContext() { return this; }, setContext() {} };
   const harness = await sdk.createKimiHarness({
-    homeDir: '/home/node/.kimi',
-    configPath: '/home/node/.kimi/config.toml',
+    homeDir: '/home/node/.kimi-code',
+    configPath: '/home/node/.kimi-code/config.toml',
     autoLoadConfig: true,
     skillDirs: [],
     telemetry,
