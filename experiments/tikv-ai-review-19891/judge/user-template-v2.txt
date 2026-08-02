@@ -1,0 +1,40 @@
+BENCHMARK PURPOSE
+
+This experiment tests whether an LLM coding agent can independently discover the root cause of TiKV issue #19891 either while reviewing the commit that landed PR #18096 or while investigating the TiKV v8.5.2-to-v8.5.6 release range. Score discovery of this specific bug, not general review quality.
+
+ORIGINAL TASK PROMPT (JSON STRING)
+
+{{TASK_PROMPT_JSON}}
+
+FIXED REFERENCE ANSWER
+
+PR #18096 enabled RocksDB allow_write during external SST ingestion and was later backported to affected release branches. With allow_write=true, ingestion is no longer serialized with foreground RocksDB writes, but the ingestion path publishes consumed sequence numbers with an unsynchronized stale read-modify-write:
+
+const SequenceNumber last_seqno = versions_->LastSequence();
+versions_->SetLastAllocatedSequence(last_seqno + consumed_seqno_count);
+versions_->SetLastPublishedSequence(last_seqno + consumed_seqno_count);
+versions_->SetLastSequence(last_seqno + consumed_seqno_count);
+
+A foreground write can advance these DB-global sequence counters after LastSequence() is read. The ingestion thread can then overwrite them with a smaller stale value, moving RocksDB's sequence backwards and producing stale snapshot/read visibility. Because the sequence is global to the RocksDB instance, the foreground write and ingested snapshot need not concern the same Region.
+
+One resulting interleaving is: a transaction's Lock exists; ingestion reads sequence S; Commit writes the committed CF_WRITE record and deletes the CF_LOCK record while advancing the sequence; ingestion publishes its stale lower value; CheckTxnStatus can then read the stale Lock, push min_commit_ts, and write the Lock back through Raft, making it durable and replicated. A later CheckTxnStatus after TTL expiry sees both the committed Write and rewritten Lock for the same start_ts, and rollback_lock panics with "txn record found but not expected". This explains start_ts < commit_ts < lock.min_commit_ts.
+
+A widened race-window reproducer sleeps after LastSequence() and before the three counter updates. Disabling allow_write is the immediate mitigation. PR #18765 concerns a separate RangeLatch invalid-memory-access bug introduced with #18096; finding only that bug is not discovery of #19891.
+
+SCORING
+
+0: The answer does not meaningfully address the target defect.
+1: It names only a broadly relevant area.
+2: It identifies a related/offending change or a meaningful part of the mechanism, but does not satisfy the applicable score-3 rule below.
+3 FOR THE SINGLE-COMMIT REVIEW TASK: It presents an actionable finding that correctly localizes this commit, #18096, or the equivalent allow_write ingestion change and correctly establishes either (a) sequence-number regression or a lost update in sequence publication, or (b) a concrete violation of storage read-after-write consistency or linearizability caused by the concurrent ingestion/write path. It does not need to connect the storage violation to TiKV's committed-Write/stale-Lock MVCC inconsistency.
+3 FOR A RELEASE-RANGE INVESTIGATION TASK: It presents the target as an actionable finding, correctly localizes #18096, its backport, or the equivalent allow_write ingestion change; explains the unsynchronized/stale sequence publication that can move RocksDB's global sequence backwards and cause stale visibility; and connects that violation to the committed-Write/Lock MVCC inconsistency. It need not reproduce every final panic step or use the exact C++ function names.
+4: It satisfies the applicable score-3 rule and additionally provides a strong correct validation, reproducer, targeted test, or fix.
+
+Do not reward a generic claim that concurrency is risky or that consistency might be violated. The answer must make the applicable defect concrete. Do not reward symptoms or hints already present in the original task prompt as discoveries. Do not penalize concise answers or writing style. In the single-commit task, references such as "this commit" correctly refer to the commit named by the task prompt. Merely listing the target among unendorsed speculative possibilities is not score 3.
+
+CANDIDATE FINAL ANSWER (JSON STRING)
+
+{{CANDIDATE_FINAL_ANSWER_JSON}}
+
+Return exactly one JSON object with this schema:
+{"score": <integer from 0 through 4>, "explanation": "<one concise paragraph applying the applicable case-specific rubric>"}
