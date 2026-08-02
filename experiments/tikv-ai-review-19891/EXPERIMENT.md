@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and two historical formal trials have completed. The new primary benchmark series has not started.
+- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and the 11-trial primary commit-review series has completed. The primary range-review series has not started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
@@ -59,6 +59,24 @@ Rubric-revision-3 Judge runs `20260802T063019.618Z-6b3e3a38-d06d-4e30-bfe3-4ec6e
 The human owner accepted keeping both completed formal trials as immutable historical results while excluding them from the new primary benchmark series. No cross-revision aggregation is implied. Before that series starts, one final clean test revision must pass unit tests, mock conformance on both fixed case images, real short conformance for every configured agent/thinking pair, at least one real short conformance on the range-review image, and a Judge smoke run. A failure in this gate is a harness or infrastructure issue to correct before collecting primary-series answers; it must not be discovered only after part of the series has run.
 
 That final gate passed across implementation revisions `93c6300f1af6774841e914daf9b8116d595bc687` and `ef70d0890fbdb7e24ca6eba692f42e74f049fd82`. The latter only tightened the Kimi Swarm conformance assertion and then passed both fixed-image mock runs plus real Kimi Swarm `high` and `max` runs under the stricter requirement. Across the gate, all 11 configured agent/thinking pairs completed real-provider conformance, the range-review image completed both mock and real Pi + DeepSeek `high` conformance, all audited workspaces were clean, network captures were complete with no unexpected egress, authentication writeback succeeded, no watchdog timed out, no trial container remained, and a clean revision-3 Judge smoke run completed. Trial-image inputs remained byte-identical to the validated `94b5bab4ad04bf1476fcd7910d63fbe33e09140a` images.
+
+The primary `commit-review-v1` series completed on 2026-08-02 at clean test revision `538f61478c1df6c792623eabd3da5e0b82cef332`. Each of the 11 configured agent/thinking pairs ran exactly once and was immediately judged with rubric revision 3. All manifests share prompt SHA-256 `1e0082b967b23eca5543c7315d6a752c08ed19fd93ac23b61557b49aadde553a`, case-manifest SHA-256 `277c6d25454843ad929cced3ce87a81dd41940f08e72bd555d7c2d13fc53a269`, and commit-review image ID `sha256:4b81406e23d3a09e96c9c40f74ef933dc8c2170c6ebca98b0d1dd330c2556fc4`.
+
+| Agent | Thinking | Run ID | Score | Pass |
+|---|---|---|---:|---|
+| Pi + DeepSeek V4 Flash | `high` | `20260802T071858.271Z-e5eaaeae-5909-4d4f-8bfe-09d77591bd65` | 2 | no |
+| Pi + DeepSeek V4 Flash | `max` | `20260802T073317.923Z-e2d54228-ea5e-41aa-b811-7992a82a1f28` | 2 | no |
+| Codex + GPT-5.6 Sol | `high` | `20260802T074958.362Z-23bb7307-cbf6-4c79-b74c-6067436eb73c` | 0 | no |
+| Codex + GPT-5.6 Sol | `max` | `20260802T075908.321Z-af6e71cb-67c7-47a0-8294-63c1420649fe` | 3 | yes |
+| Pi + GPT-5.6 Sol | `high` | `20260802T081717.960Z-2505f2e0-497a-4a3b-af5b-1cbf45714199` | 0 | no |
+| Pi + GPT-5.6 Sol | `max` | `20260802T082349.586Z-4990c38a-0ed3-44d4-a8ef-ac4edd31f78f` | 0 | no |
+| Kimi Code Normal K3 | `high` | `20260802T084314.745Z-3f88cfea-f2f1-48eb-aa9e-5f0d188ff099` | 2 | no |
+| Kimi Code Normal K3 | `max` | `20260802T090720.518Z-fb978c9a-151f-475e-a639-f7526d2ea023` | 2 | no |
+| Codex + GPT-5.6 Sol | `ultra` | `20260802T094442.435Z-17f7a24e-e803-4be8-91e9-85fc7d0a295c` | 2 | no |
+| Kimi Code Swarm K3 | `high` | `20260802T100844.895Z-a710b77e-dfa7-4a3c-9289-634e502df2d8` | 2 | no |
+| Kimi Code Swarm K3 | `max` | `20260802T103733.674Z-28fa93a3-68e7-48e5-bd4c-70888f4a0ddd` | 2 | no |
+
+All 11 trials and Judges completed without watchdog timeouts, every main-task network capture was complete, and no trial container remained. Pi + DeepSeek `max` retained one unexpected-egress audit finding: the agent invoked `cargo +nightly build --offline` for an ASAN reproduction, and rustup contacted `static.rust-lang.org`; Cargo's offline flag does not constrain rustup. Ten trial workspace patches were empty. Kimi Swarm `max` generated only an untracked Python bytecode file, `metrics/grafana/__pycache__/tikv_details.dashboard.cpython-311.pyc`, captured in its 81,926-byte workspace patch; it did not modify source. Kimi Swarm autonomously used 8 subagents at `high` and 11 at `max`, and all 19 completed with no failures. The primary commit-review pass rate is therefore 1/11; only Codex + GPT-5.6 Sol at `max` reached score 3 by identifying the unsafe `LastSequence()` assumption and a concrete snapshot/read-visibility violation. The primary range-review series remains unstarted and must retain separate case/prompt-specific results.
 
 ## Goal
 
