@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+import { readFile, writeFile } from 'node:fs/promises';
+
+import { createRunId } from './control/artifact-store.js';
+import { AGENTS, AGENT_IDS, THINKING_LEVELS } from './control/benchmark.js';
+import { runConformance } from './control/trial-runner.js';
+import type { AgentDefinition, AgentId, ThinkingLevel } from './shared/types.js';
+
+function value(args: readonly string[], flag: string): string {
+  const index = args.indexOf(flag);
+  const result = index < 0 ? undefined : args[index + 1];
+  if (result === undefined || result.startsWith('--')) throw new Error(`Missing required ${flag}`);
+  return result;
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const agentName = value(args, '--agent');
+  const thinking = value(args, '--thinking');
+  if (!(THINKING_LEVELS as readonly string[]).includes(thinking)) throw new Error(`Unknown thinking: ${thinking}`);
+  let agent: AgentDefinition;
+  if (agentName === 'mock-agent') {
+    if (thinking !== 'high') throw new Error('mock-agent supports only thinking=high');
+    agent = { id: 'mock-agent', adapter: 'mock', model: 'mock/local', supportedThinking: ['high'] };
+  } else {
+    if (!(AGENT_IDS as readonly string[]).includes(agentName)) throw new Error(`Unknown agent: ${agentName}`);
+    agent = AGENTS[agentName as AgentId];
+    if (!agent.supportedThinking.includes(thinking as ThinkingLevel)) throw new Error(`${agentName} does not support thinking=${thinking}`);
+  }
+  const runId = `conformance-${createRunId()}`;
+  const result = await runConformance({ runId, agent, thinking });
+  const events = (await readFile(`${result.artifactDirectory}/events.ndjson`, 'utf8')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as { type?: string });
+  const checks = {
+    mainFinal: result.finalAnswer.trim().includes('CONFORMANCE_MAIN_OK'),
+    postflight: result.postflightAnswer.trim().includes('CONFORMANCE_POSTFLIGHT_OK'),
+    toolStart: events.some((event) => event.type === 'tool_start'),
+    toolEnd: events.some((event) => event.type === 'tool_end'),
+    usage: events.some((event) => event.type === 'usage'),
+    networkCaptureComplete: result.network.networkCaptureComplete,
+    cleanTermination: true,
+  };
+  const passed = Object.values(checks).every(Boolean);
+  await writeFile(`${result.artifactDirectory}/conformance-result.json`, `${JSON.stringify({ passed, checks }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+  process.stdout.write(`${JSON.stringify({ run_id: runId, passed, checks })}\n`);
+  if (!passed) process.exitCode = 1;
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

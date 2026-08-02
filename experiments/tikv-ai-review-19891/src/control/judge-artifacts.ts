@@ -27,11 +27,18 @@ export async function judgeRunArtifact(runId: string): Promise<{
     runId,
     path: projectPath('artifacts', runId),
   };
-  const [taskPrompt, finalAnswer, gitState] = await Promise.all([
+  const [taskPrompt, finalAnswer, manifestText, metricsText, gitState] = await Promise.all([
     readFile(projectPath('artifacts', runId, 'prompt.txt'), 'utf8'),
     readFile(projectPath('artifacts', runId, 'final-answer.txt'), 'utf8'),
+    readFile(projectPath('artifacts', runId, 'manifest.json'), 'utf8'),
+    readFile(projectPath('artifacts', runId, 'metrics.json'), 'utf8'),
     captureExperimentGitState(),
   ]);
+  const manifest = JSON.parse(manifestText) as { kind?: string };
+  const metrics = JSON.parse(metricsText) as { status?: string };
+  if (manifest.kind !== 'trial' || metrics.status !== 'completed') {
+    throw new Error(`Run ${runId} is not a completed benchmark trial`);
+  }
 
   const judgeRun = await createChildArtifactDirectory(sourceRun, 'judge');
   await writeArtifactJson(judgeRun, 'input.json', {

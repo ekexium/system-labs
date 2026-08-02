@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 
+import { createRunId } from './control/artifact-store.js';
+import { AGENT_IDS, CASE_IDS, PROMPT_IDS, resolveTrialSelection, THINKING_LEVELS } from './control/benchmark.js';
 import { judgeRunArtifact } from './control/judge-artifacts.js';
+import { runTrial } from './control/trial-runner.js';
+import type { AgentId, CaseId, PromptId, ThinkingLevel } from './shared/types.js';
 
 const HELP = `Usage:
   bench run --case <case> --prompt <prompt> --agent <agent> --thinking <level>
   bench judge --run <run-id>
 
 Atomic commands:
-  run     Execute exactly one trial (implementation in progress)
+  run     Execute exactly one fresh-container trial
   judge   Judge exactly one frozen final answer
 `;
 
@@ -37,7 +41,21 @@ async function main(): Promise<void> {
   }
 
   if (command === 'run') {
-    throw new Error('bench run is not implemented yet; no trial was started');
+    const caseId = flagValue(args, '--case');
+    const promptId = flagValue(args, '--prompt');
+    const agentId = flagValue(args, '--agent');
+    const thinking = flagValue(args, '--thinking');
+    if (!(CASE_IDS as readonly string[]).includes(caseId)) throw new Error(`Unknown case: ${caseId}`);
+    if (!(PROMPT_IDS as readonly string[]).includes(promptId)) throw new Error(`Unknown prompt: ${promptId}`);
+    if (!(AGENT_IDS as readonly string[]).includes(agentId)) throw new Error(`Unknown agent: ${agentId}`);
+    if (!(THINKING_LEVELS as readonly string[]).includes(thinking)) throw new Error(`Unknown thinking level: ${thinking}`);
+    const selection = await resolveTrialSelection({
+      caseId: caseId as CaseId, promptId: promptId as PromptId,
+      agentId: agentId as AgentId, thinking: thinking as ThinkingLevel,
+    });
+    const result = await runTrial(selection, createRunId());
+    process.stdout.write(`${JSON.stringify({ run_id: result.runId, artifact_directory: result.artifactDirectory })}\n`);
+    return;
   }
 
   throw new Error(`Unknown command: ${command}\n\n${HELP}`);

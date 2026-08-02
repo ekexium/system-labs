@@ -80,3 +80,21 @@ export async function writeArtifactJson(
 ): Promise<void> {
   await writeArtifactText(run, relativePath, `${JSON.stringify(value, null, 2)}\n`);
 }
+
+export class ArtifactWriter {
+  readonly directory: string;
+  constructor(private readonly run: ArtifactRunDirectory) { this.directory = run.path; }
+  writeTextExclusive(relativePath: string, content: string | Uint8Array): Promise<void> {
+    return writeArtifactText(this.run, relativePath, content);
+  }
+  writeJsonExclusive(relativePath: string, value: unknown): Promise<void> {
+    return writeArtifactJson(this.run, relativePath, value);
+  }
+}
+
+export class ArtifactStore {
+  constructor(private readonly root: string) {}
+  async create(runId: string): Promise<ArtifactWriter> {
+    return new ArtifactWriter(await createArtifactRunDirectory({ runId, artifactRoot: this.root }));
+  }
+}

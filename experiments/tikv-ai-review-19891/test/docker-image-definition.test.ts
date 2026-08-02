@@ -25,6 +25,19 @@ test("Dockerfile pins the platform inputs and fixed final targets", async () => 
   assert.match(dockerfile, new RegExp(`test "\\$\\(git rev-parse HEAD\\)" = ${V856}`));
 });
 
+test("Kimi SDK source and runtime dependencies are immutable inputs", async () => {
+  const [dockerfile, runtimePackage, runtimeLock] = await Promise.all([
+    text("Dockerfile"),
+    text("docker/kimi-sdk-runtime-package.json"),
+    text("docker/kimi-sdk-runtime-package-lock.json"),
+  ]);
+  assert.match(dockerfile, /KIMI_CODE_SDK_COMMIT=6b56c11697771fe596099b38bafae539820309a4/);
+  assert.match(dockerfile, /npm ci --omit=dev --ignore-scripts/);
+  assert.match(dockerfile, /kimi-sdk-runtime-package-lock\.sha256/);
+  assert.equal(JSON.parse(runtimePackage).dependencies.zod, "4.3.6");
+  assert.equal(JSON.parse(runtimeLock).packages["node_modules/zod"].version, "4.3.6");
+});
+
 test("final images default all package managers to offline operation", async () => {
   const dockerfile = await text("Dockerfile");
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; harness implementation is in progress. No benchmark trial has started.
+- Phase: design frozen; the run controller and adapters are implemented and are awaiting staged conformance. No benchmark trial has started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
 - Do not treat anything under **Open questions** as decided.
@@ -17,9 +17,13 @@ Completed and unit-tested without paid model calls:
 - Node/TypeScript package locks and atomic artifact primitives;
 - experiment-subtree Git state and dirty-patch capture;
 - isolated host Judge implementation and `bench judge` artifact path;
-- minimal CLI shell and mock/unit test foundation.
+- `bench run` fresh-container lifecycle, append-only run artifacts, first-final-answer freeze, same-session postflight, workspace patch capture, and inactivity watchdog;
+- passive `tshark` DNS/TLS-SNI/destination metadata capture and provider-domain classification;
+- minimal Pi/Codex/Kimi credential staging, secret redaction, and atomic adapter-specific refresh writeback;
+- Pi JSONL, Codex JSONL/resume, Kimi Node SDK, Kimi Swarm, and mock adapters;
+- mock worker/event/redaction unit conformance and a separate atomic conformance entry point.
 
-Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, and ordinary Cargo/Go build and test-compilation prewarming. Not yet complete: `bench run`, passive network capture, real adapters, and real provider conformance.
+Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, and ordinary Cargo/Go build and test-compilation prewarming. Not yet complete: full Docker mock conformance and staged real-provider adapter conformance. These remain gates before any benchmark trial.
 
 ## Goal
 
@@ -255,8 +259,9 @@ The Docker build may access the network to obtain pinned inputs. Trial container
 - The host-side `bench` controller launches and removes Docker containers and writes artifacts.
 - Trial containers never receive the Docker socket and cannot read the control repository or answer key.
 - The worker image contains all agents; a run selects exactly one adapter and stages only that agent's required authentication/configuration from the host.
-- Preserve each agent's native system prompt and local-agent behavior. Standardize only the workspace, external-tool configuration, main-task network audit, and task user prompt.
+- Preserve each agent's native system prompt and local-agent behavior. Standardize only the workspace, external-tool configuration, main-task network audit, and task user prompt. Pi disables discovered extensions/skills/templates/context files; Codex ignores user config, project exec rules, and project instructions; Kimi uses its global `[tools].disabled` policy to deny `WebSearch`, `FetchURL`, `Skill`, and `mcp__*` for every main or delegated agent without replacing native profiles or prompts.
 - Do not use Codex's specialized `review` command; all test subjects use their general agent entry point.
+- `npm run conformance` is a non-benchmark adapter gate, not a run scheduler or third benchmark primitive. It executes one tiny fixture and emits the ordinary append-only artifact schema.
 
 ### Atomic interface
 
@@ -318,7 +323,7 @@ Rules:
 - Unsupported requested levels are configuration errors. Never fall back or silently substitute another level.
 - Codex `ultra` is a native thinking level.
 - Kimi Code Swarm is a separate agent, not a thinking level.
-- Kimi Swarm uses the official Node SDK `session.swarm(prompt)`, which follows the same core path as `/swarm <task>`. The SDK is built from Kimi Code's official `@moonshot-ai/kimi-code@0.31.1` Git tag at commit `6b56c11697771fe596099b38bafae539820309a4`, because the Node SDK package is not independently published to npm.
+- Kimi Swarm uses the official Node SDK `session.swarm(prompt)`, which follows the same core path as `/swarm <task>`. The SDK package is `@moonshot-ai/kimi-code-sdk` `0.15.0`, built from Kimi Code's official `@moonshot-ai/kimi-code@0.31.1` Git tag at commit `6b56c11697771fe596099b38bafae539820309a4`, because the Node SDK package is not independently published to npm. Its source pnpm lock hash, separately tracked exact runtime npm lock, built-file hashes, source commit, and package version are retained in the image metadata.
 - Record Kimi swarm entry/exit, actual subagent count, subagent status/timing, and concurrency configuration.
 - All adapters must pass a conformance test before benchmark use: prompt delivery, tool events/results, final answer, usage, same-session postflight, and clean termination.
 - Conformance proceeds in cost order: first mock-agent tests for controller/Docker/artifacts/event normalization; then iterative real end-to-end testing only with Pi + DeepSeek V4 Flash; once the harness is stable, one short real conformance call for Codex, Pi + GPT, and Kimi Normal; finally Kimi Swarm and Codex Ultra.
@@ -343,7 +348,8 @@ Use direct native provider authentication; do not implement a host-side model AP
 - Credentials are not baked into images or written to artifacts. Captured stdout/events are redacted against the injected secret values.
 - The selected agent and its shell may technically read its own staged credentials; this risk is explicitly accepted.
 - Credentials for other providers and unrelated host services are never injected.
-- Exact handling of OAuth refresh/writeback is adapter-specific and must pass conformance testing without exposing the wider host configuration.
+- Pi stages and merges back only the selected provider entry. Codex and Kimi stage their one native auth file and atomically replace that file only if the adapter refreshed it. Staging uses `docker cp`, never a live host mount; the wider host configuration is not exposed.
+- Exact OAuth refresh/writeback behavior must pass conformance testing before the corresponding adapter is used.
 
 ## Runtime and timing
 
@@ -525,8 +531,8 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Implement and validate minimal `network.ndjson` capture/classification, expected model/auth domains, minimal per-agent auth staging, OAuth refresh behavior, and credential redaction tests.
-2. Implement the frozen staged adapter conformance fixture and success checks, including real provider acceptance of Kimi K3 `high` and `max`.
+1. Complete full Docker mock conformance for the newly revisioned images, then validate passive network classification and credential refresh/writeback under a real Pi + DeepSeek call.
+2. Complete staged real-provider conformance for Codex, Pi + GPT, Kimi Normal, Kimi Swarm, and Codex Ultra, including real provider acceptance of Kimi K3 `high` and `max`.
 
 ## Decision-update rule
 

@@ -15,7 +15,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test dist/test/*.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "bench": "node dist/src/cli.js"
+    "bench": "node dist/src/cli.js",
+    "conformance": "node dist/src/conformance-cli.js"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "0.83.0",

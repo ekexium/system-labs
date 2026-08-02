@@ -138,6 +138,32 @@ RUN set -eux; \
     ln -s /usr/local/go/bin/go /usr/local/bin/go; \
     ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
 
+FROM system-base AS kimi-sdk-builder
+ARG KIMI_CODE_SDK_COMMIT=6b56c11697771fe596099b38bafae539820309a4
+COPY docker/kimi-sdk-runtime-package.json /opt/kimi-sdk-runtime/package.json
+COPY docker/kimi-sdk-runtime-package-lock.json /opt/kimi-sdk-runtime/package-lock.json
+RUN corepack enable \
+    && corepack prepare pnpm@10.33.0 --activate \
+    && mkdir -p /src/kimi-code \
+    && cd /src/kimi-code \
+    && git init \
+    && git remote add origin https://github.com/MoonshotAI/kimi-code.git \
+    && git fetch --depth=1 origin "${KIMI_CODE_SDK_COMMIT}" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "${KIMI_CODE_SDK_COMMIT}" \
+    && pnpm install --frozen-lockfile --ignore-scripts --filter @moonshot-ai/kimi-code-sdk... \
+    && pnpm --filter @moonshot-ai/kimi-code-sdk run build \
+    && cd /opt/kimi-sdk-runtime \
+    && npm ci --omit=dev --ignore-scripts --audit=false --fund=false \
+    && mkdir -p /opt/kimi-sdk \
+    && cp -a /src/kimi-code/packages/node-sdk/dist /src/kimi-code/packages/node-sdk/README.md /src/kimi-code/packages/node-sdk/package.json /opt/kimi-sdk/ \
+    && mv /opt/kimi-sdk-runtime/node_modules /opt/kimi-sdk/node_modules \
+    && test -r /opt/kimi-sdk/dist/index.mjs \
+    && printf '%s\n' "${KIMI_CODE_SDK_COMMIT}" > /opt/kimi-sdk/SOURCE_COMMIT \
+    && sha256sum /src/kimi-code/pnpm-lock.yaml > /opt/kimi-sdk/PNPM_LOCK_SHA256 \
+    && sha256sum /opt/kimi-sdk-runtime/package-lock.json > /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 \
+    && find /opt/kimi-sdk/dist -type f -print0 | sort -z | xargs -0 sha256sum > /opt/kimi-sdk/DIST_SHA256SUMS
+
 FROM system-base AS benchmark-base
 
 COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
@@ -280,12 +306,26 @@ RUN printf '%s\n' \
       > /opt/benchmark-metadata/prewarm-commands.txt
 
 FROM commit-prewarm AS commit-review
+COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
+COPY src/worker /opt/benchmark-worker
+RUN chmod -R a+rX /opt/kimi-sdk /opt/benchmark-worker \
+    && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
+    && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
+    && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
+    && printf 'kimi-sdk\t0.15.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["bash"]
 
 FROM range-prewarm AS range-review
+COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
+COPY src/worker /opt/benchmark-worker
+RUN chmod -R a+rX /opt/kimi-sdk /opt/benchmark-worker \
+    && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
+    && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
+    && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
+    && printf 'kimi-sdk\t0.15.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]

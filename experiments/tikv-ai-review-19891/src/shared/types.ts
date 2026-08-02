@@ -15,10 +15,10 @@ export type AgentId =
 
 export type ThinkingLevel = 'high' | 'max' | 'ultra';
 
-export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm';
+export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'mock';
 
 export interface AgentDefinition {
-  readonly id: AgentId;
+  readonly id: AgentId | 'mock-agent';
   readonly adapter: AdapterKind;
   readonly model: string;
   readonly supportedThinking: readonly ThinkingLevel[];

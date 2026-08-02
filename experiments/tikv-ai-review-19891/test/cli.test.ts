@@ -16,14 +16,14 @@ test('CLI help exposes only atomic run and judge commands', async () => {
   assert.doesNotMatch(stdout, /run-all|repeat|aggregate/);
 });
 
-test('unfinished run command fails before starting a trial', async () => {
+test('run command validates its one-trial selection before starting', async () => {
   await assert.rejects(
     execFileAsync(process.execPath, [projectPath('dist/src/cli.js'), 'run'], {
       encoding: 'utf8',
     }),
     (error: unknown) => {
       assert.equal(typeof error, 'object');
-      assert.match(String((error as { stderr?: string }).stderr), /not implemented yet/);
+      assert.match(String((error as { stderr?: string }).stderr), /Missing required --case/);
       return true;
     },
   );
