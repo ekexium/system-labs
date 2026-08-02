@@ -4,9 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { SettingsManager } from '@earendil-works/pi-coding-agent';
+import {
+  createAgentSession,
+  ModelRuntime,
+  SessionManager,
+  SettingsManager,
+} from '@earendil-works/pi-coding-agent';
 
-import { createJudgeResourceLoader } from '../src/control/judge.js';
+import { createJudgeResourceLoader, installExactJudgeSystemPrompt } from '../src/control/judge.js';
 
 test('Judge resource loader installs the frozen prompt as an exact override', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-judge-loader-test-'));
@@ -27,6 +32,79 @@ test('Judge resource loader installs the frozen prompt as an exact override', as
     assert.deepEqual(loader.getSkills().skills, []);
     assert.deepEqual(loader.getExtensions().extensions, []);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('Judge installs the frozen prompt directly into its no-tool agent state', () => {
+  const agent = { state: { systemPrompt: 'SDK-derived prompt with runtime context', tools: [] } };
+  installExactJudgeSystemPrompt(agent, 'byte-exact frozen prompt\n');
+  assert.equal(agent.state.systemPrompt, 'byte-exact frozen prompt\n');
+  assert.deepEqual(agent.state.tools, []);
+});
+
+test('Judge low-level agent call sends the exact prompt without session cwd suffix', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'tikv-19891-judge-agent-test-'));
+  const cwd = join(root, 'workspace');
+  const agentDir = join(root, 'agent');
+  const systemPrompt = 'byte-exact frozen prompt\n';
+  let modelRuntime: ModelRuntime | undefined;
+  let session: Awaited<ReturnType<typeof createAgentSession>>['session'] | undefined;
+  try {
+    await Promise.all([mkdir(cwd), mkdir(agentDir)]);
+    modelRuntime = await ModelRuntime.create({
+      authPath: join(agentDir, 'auth.json'),
+      modelsPath: join(agentDir, 'models.json'),
+    });
+    const model = modelRuntime.getModel('openai-codex', 'gpt-5.6-sol');
+    assert.ok(model);
+    const settingsManager = SettingsManager.inMemory({ compaction: { enabled: false } });
+    const resourceLoader = await createJudgeResourceLoader({ cwd, agentDir, settingsManager, systemPrompt });
+    const created = await createAgentSession({
+      cwd,
+      agentDir,
+      modelRuntime,
+      model,
+      thinkingLevel: 'max',
+      noTools: 'all',
+      resourceLoader,
+      settingsManager,
+      sessionManager: SessionManager.inMemory(cwd),
+    });
+    session = created.session;
+    const activeSession = created.session;
+    installExactJudgeSystemPrompt(activeSession.agent, systemPrompt);
+    let observedSystemPrompt: string | undefined;
+    const message = {
+      role: 'assistant' as const,
+      content: [{ type: 'text' as const, text: '{}' }],
+      api: model.api,
+      provider: model.provider,
+      model: model.id,
+      usage: {
+        input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: 'stop' as const,
+      timestamp: Date.now(),
+    };
+    activeSession.agent.streamFunction = (async (
+      _model: Parameters<typeof activeSession.agent.streamFunction>[0],
+      context: Parameters<typeof activeSession.agent.streamFunction>[1],
+    ) => {
+      observedSystemPrompt = context.systemPrompt;
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield { type: 'start' as const, partial: { ...message, content: [] } };
+          yield { type: 'done' as const, reason: 'stop' as const, message };
+        },
+        result: async () => message,
+      };
+    }) as unknown as typeof activeSession.agent.streamFunction;
+    await activeSession.agent.prompt('judge input');
+    assert.equal(observedSystemPrompt, systemPrompt);
+  } finally {
+    session?.dispose();
     await rm(root, { recursive: true, force: true });
   }
 });

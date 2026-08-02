@@ -28,6 +28,21 @@ export interface JudgeInvocationResult {
   readonly events: readonly unknown[];
 }
 
+interface JudgeAgentState {
+  readonly tools: readonly unknown[];
+  systemPrompt: string;
+}
+
+export function installExactJudgeSystemPrompt(
+  agent: { readonly state: JudgeAgentState },
+  systemPrompt: string,
+): void {
+  agent.state.systemPrompt = systemPrompt;
+  if (agent.state.systemPrompt !== systemPrompt) {
+    throw new Error('Judge agent did not retain the exact frozen system prompt');
+  }
+}
+
 export async function createJudgeResourceLoader(input: {
   readonly cwd: string;
   readonly agentDir: string;
@@ -114,6 +129,11 @@ export async function invokeFixedJudge(input: {
     if (session.agent.state.tools.length !== 0) {
       throw new Error(`Judge unexpectedly loaded ${session.agent.state.tools.length} tools`);
     }
+    // AgentSession's higher-level prompt path rebuilds even a custom prompt by
+    // appending its working-directory line. Judge requires the tracked prompt
+    // byte-for-byte, so configure and invoke the public low-level Agent after
+    // the isolated no-tool session has established model/auth/runtime state.
+    installExactJudgeSystemPrompt(session.agent, prompts.system);
     if (session.agent.state.systemPrompt !== prompts.system) {
       throw new Error('Judge system prompt differs from the frozen tracked prompt');
     }
@@ -131,10 +151,7 @@ export async function invokeFixedJudge(input: {
     session.subscribe((event) => {
       events.push(toJsonSafe(event));
     });
-    await session.prompt(prompts.user, {
-      expandPromptTemplates: false,
-      source: 'rpc',
-    });
+    await session.agent.prompt(prompts.user);
 
     const rawOutput = session.getLastAssistantText();
     if (rawOutput === undefined || rawOutput.trim().length === 0) {
