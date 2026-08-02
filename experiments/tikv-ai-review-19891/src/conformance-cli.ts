@@ -3,7 +3,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import { createRunId } from './control/artifact-store.js';
 import { AGENTS, AGENT_IDS, THINKING_LEVELS } from './control/benchmark.js';
-import { isExactConformanceAnswer } from './control/conformance.js';
+import {
+  hasKimiSwarmEvidence,
+  isExactConformanceAnswer,
+  type ConformanceEvent,
+} from './control/conformance.js';
 import { runConformance } from './control/trial-runner.js';
 import type { AgentDefinition, AgentId, ThinkingLevel } from './shared/types.js';
 
@@ -30,13 +34,14 @@ async function main(): Promise<void> {
   }
   const runId = `conformance-${createRunId()}`;
   const result = await runConformance({ runId, agent, thinking });
-  const events = (await readFile(`${result.artifactDirectory}/events.ndjson`, 'utf8')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as { type?: string });
+  const events = (await readFile(`${result.artifactDirectory}/events.ndjson`, 'utf8')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as ConformanceEvent);
   const checks = {
     mainFinal: isExactConformanceAnswer(result.finalAnswer, 'CONFORMANCE_MAIN_OK'),
     postflight: isExactConformanceAnswer(result.postflightAnswer, 'CONFORMANCE_POSTFLIGHT_OK'),
     toolStart: events.some((event) => event.type === 'tool_start'),
     toolEnd: events.some((event) => event.type === 'tool_end'),
     usage: events.some((event) => event.type === 'usage'),
+    swarmLifecycle: agent.adapter !== 'kimi-swarm' || hasKimiSwarmEvidence(events),
     networkCaptureComplete: result.network.networkCaptureComplete,
     cleanTermination: true,
   };
