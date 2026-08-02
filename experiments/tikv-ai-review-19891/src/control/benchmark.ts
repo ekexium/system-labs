@@ -126,7 +126,7 @@ export async function renderJudgePrompts(input: {
 }): Promise<{ readonly system: string; readonly user: string }> {
   const [system, template] = await Promise.all([
     readTrackedText('judge/system.txt'),
-    readTrackedText('judge/user-template-v2.txt'),
+    readTrackedText('judge/user-template-v3.txt'),
   ]);
 
   const taskMarker = '{{TASK_PROMPT_JSON}}';
