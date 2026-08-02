@@ -40,6 +40,8 @@ At test revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f`, Kimi Swarm `high` a
 
 Implemented and validated: fixed corpus construction, object-level Git sanitization, per-case offline dependency stores, ordinary Cargo/Go build and test-compilation prewarming, full Docker mock conformance, and staged real-provider adapter conformance. No benchmark trial has started.
 
+Before the first formal trial, the human owner confirmed that the documentation-only transition after implementation revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f` does not create a cross-revision benchmark comparison: no benchmark artifact exists at the earlier revision, and the successor's commit-review and range-review image IDs are byte-identical to the conformance-tested images. Formal benchmark provenance begins at the revision selected for the first trial; the earlier artifacts remain conformance evidence only.
+
 ## Goal
 
 Evaluate whether current LLM + coding-agent combinations can discover the defect tracked by TiKV issue #19891 using only code and information that existed before the answer was known.
@@ -550,7 +552,7 @@ Return exactly one JSON object with this schema:
 
 ## Open questions
 
-1. Decide whether the human owner accepts the conformance evidence from implementation revision `4360c573099d7d5dc12a2e6bf1f0322774cd5e3f` for its documentation-only successor revision before starting the first formal benchmark trial; results must not be aggregated across control-repo commits without that explicit acceptance.
+None.
 
 ## Decision-update rule
 
