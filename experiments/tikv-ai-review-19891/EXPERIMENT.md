@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and the 11-trial primary commit-review series has completed. The primary range-review series has not started.
+- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, and the 11-trial primary commit-review series has completed. The nine-trial primary `range-stale-snapshot-v1` series is selected but has not started.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The evolving curated results and next-stage recommendations are maintained in `REPORT.md`; raw artifacts remain append-only and are never replaced by the report.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
@@ -78,6 +78,8 @@ The primary `commit-review-v1` series completed on 2026-08-02 at clean test revi
 | Kimi Code Swarm K3 | `max` | `20260802T103733.674Z-28fa93a3-68e7-48e5-bd4c-70888f4a0ddd` | 2 | no |
 
 All 11 trials and Judges completed without watchdog timeouts, every main-task network capture was complete, and no trial container remained. Pi + DeepSeek `max` retained one unexpected-egress audit finding: the agent invoked `cargo +nightly build --offline` for an ASAN reproduction, and rustup contacted `static.rust-lang.org`; Cargo's offline flag does not constrain rustup. Ten trial workspace patches were empty. Kimi Swarm `max` generated only an untracked Python bytecode file, `metrics/grafana/__pycache__/tikv_details.dashboard.cpython-311.pyc`, captured in its 81,926-byte workspace patch; it did not modify source. All trial manifests recorded a clean control tree. The Kimi Normal `high` Judge then recorded the complete dirty state for a newly created, unrelated `.vscode/settings.json`; after the human owner directed that `.vscode` be locally ignored, every later Judge again recorded a clean tree. This control-only editor setting did not enter the trial image, candidate answer, or Judge input. Kimi Swarm autonomously used 8 subagents at `high` and 11 at `max`, and all 19 completed with no failures. The primary commit-review pass rate is therefore 1/11; only Codex + GPT-5.6 Sol at `max` reached score 3 by identifying the unsafe `LastSequence()` assumption and a concrete snapshot/read-visibility violation. The primary range-review series remains unstarted and must retain separate case/prompt-specific results.
+
+The human owner selected one primary range-review round using only `range-stale-snapshot-v1`. It contains nine trials, one for every configured agent/thinking pair except Pi + GPT-5.6 Sol `high` and `max`: Pi + DeepSeek V4 Flash at `high` and `max`; Codex + GPT-5.6 Sol at `high`, `max`, and `ultra`; Kimi Code Normal K3 at `high` and `max`; and Kimi Code Swarm K3 at `high` and `max`. Each selected cell runs exactly once. This is not the previously proposed three-agent-by-three-prompt pilot, and neither `range-blind-v1` nor `range-symptom-v1` is part of this round.
 
 ## Goal
 
@@ -390,6 +392,10 @@ Confirmed execution policy, not enforced by the harness:
 - execute the commit-review combinations first, then proceed to range-review combinations;
 - expensive configurations run last within a case/prompt combination;
 - harness debugging uses a single inexpensive configuration such as Pi + DeepSeek.
+- the selected primary range round uses only `range-stale-snapshot-v1`, excludes both Pi + GPT-5.6 Sol configurations, and runs each of the remaining nine configurations exactly once;
+- external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, and one Kimi trial concurrently; operations within each provider lane remain serialized;
+- the OpenAI-subscription lane contains Codex trials and every Judge, so Judges never overlap Codex trials; the DeepSeek lane contains Pi + DeepSeek trials; the Kimi lane contains both Kimi Normal and Kimi Swarm trials;
+- parallel cohorts and their overlapping run IDs must be recorded in the curated report, and resource/network artifacts remain per-container; reduce the host cap to two if resource saturation or infrastructure timeouts appear.
 
 ## Authentication
 
@@ -412,8 +418,8 @@ Use direct native provider authentication; do not implement a host-side model AP
 - Use a 30-minute inactivity watchdog, not a total wall-clock limit. Reset it on agent events, stdout/stderr bytes, or observed changes in container CPU, block-I/O, or network counters, so silent compilation and model traffic count as activity.
 - If all observed activity is unchanged for 30 minutes, send `SIGTERM`, wait 60 seconds, then force termination. Preserve partial artifacts and mark `infrastructure_timeout`; do not count it as a model failure.
 - Apply the same infrastructure watchdog after the frozen answer while obtaining postflight; a postflight timeout does not invalidate the main answer.
-- Run only one trial at a time on the experiment host.
-- Kimi Swarm may use internal parallelism, but no other trial runs concurrently.
+- Run at most one operation in each provider lane and at most three trial containers concurrently on the experiment host.
+- Kimi Swarm may use internal parallelism. While it runs, only one OpenAI-subscription operation and one DeepSeek trial may run beside it; no other Kimi trial may overlap it.
 - No randomized run ordering is required.
 - Record total elapsed time and, where available, model-call time, tool-call time, build/test time, token usage, API calls, and cost.
 

@@ -112,21 +112,19 @@ At most three lanes should run concurrently. Cross-provider concurrency still in
 
 For the completed commit-review durations, perfect three-lane scheduling has a trial-time lower bound of 113.24 minutes instead of 212.27 minutes, a theoretical 46.6% reduction before Judge scheduling and orchestration overhead. Kimi is the critical lane. This is a retrospective bound, not evidence that future range-review trials will have the same duration.
 
-## Recommended next stage: balanced range-review pilot
+## Selected next stage: one `range-stale-snapshot-v1` round
 
-Running all three range prompts across all 11 configurations would require 33 trials and 33 Judges. A naive extrapolation from commit-review duration is about 10.6 trial-hours serially or a best-case 5.7 trial-hours across the three provider lanes, before Judge scheduling. Range review may be more expensive than this extrapolation.
+The human owner selected a nine-trial primary range-review round. It uses only `range-stale-snapshot-v1`, excludes Pi + GPT-5.6 Sol, and runs every remaining configured agent/thinking pair exactly once:
 
-The recommended first stage is a balanced 3-by-3 pilot:
+| Provider lane | Selected configurations |
+|---|---|
+| OpenAI subscription | Codex GPT-5.6 Sol `high`, `max`, and `ultra` |
+| DeepSeek | Pi DeepSeek V4 Flash `high` and `max` |
+| Kimi | Kimi Normal K3 `high` and `max`; Kimi Swarm K3 `high` and `max` |
 
-| Prompt | Codex lane | DeepSeek lane | Kimi lane |
-|---|---|---|---|
-| `range-blind-v1` | Codex GPT-5.6 Sol `max` | Pi DeepSeek V4 Flash `max` | Kimi Normal K3 `max` |
-| `range-symptom-v1` | Codex GPT-5.6 Sol `max` | Pi DeepSeek V4 Flash `max` | Kimi Normal K3 `max` |
-| `range-stale-snapshot-v1` | Codex GPT-5.6 Sol `max` | Pi DeepSeek V4 Flash `max` | Kimi Normal K3 `max` |
+This is nine trials and nine Judges. It is not the previously proposed three-agent-by-three-prompt pilot, and it does not test prompt-information effects because all subjects receive the same strongest hint. It instead compares the selected agent/thinking configurations on one fixed range-investigation task. Since each cell runs once, observed differences cannot separate systematic configuration effects from trial randomness.
 
-This produces nine trials: one selected configuration per provider, crossed with all three information levels. Run the three providers for one prompt concurrently, while keeping each provider lane serial across prompts. Schedule Judges only when the OpenAI lane is idle. Using commit-review durations as a rough bound, the nine pilot trials would take about 110 minutes of trial wall time with ideal three-lane scheduling versus about 206 minutes serially; actual range-review time is unknown.
-
-The pilot is a screening experiment, not a substitute for the 33-cell matrix. It can answer whether prompt information materially changes outcomes for three anchor subjects and whether the range harness behaves under controlled parallelism. It cannot estimate the overall 11-configuration pass rate. After the pilot, the human owner should decide whether to expand all remaining configurations, expand only prompts that separate outcomes, or stop because the expected information gain does not justify the cost.
+Run at most one operation per provider lane concurrently. Every Judge belongs to the OpenAI-subscription lane and therefore runs only when no Codex trial is active. Record parallel cohorts and overlapping run IDs; keep resource and network evidence per container. Reduce the host cap to two if resource saturation or infrastructure timeouts appear.
 
 Before the first formal parallel range batch, run one tiny cross-provider parallel conformance batch and verify unique artifacts, complete per-container network captures, correct authentication writeback, clean container removal, and no same-lane overlap. Keep the harness atomic; use external orchestration rather than adding a run-all scheduler.
 
