@@ -42,6 +42,11 @@ test("Maka source, root lock, build outputs, and both final images are immutable
   const dockerfile = await text("Dockerfile");
   assert.match(dockerfile, /MAKA_AGENT_COMMIT=6a4b4344319b35411a627e0b0b88f99f21c188f1/);
   assert.match(dockerfile, /MAKA_AGENT_PACKAGE_LOCK_SHA256=39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2/);
+  assert.match(dockerfile, /npm prune --omit=dev --ignore-scripts --audit=false --fund=false --package-lock=false/);
+  assert.equal(
+    dockerfile.match(/echo "\$\{MAKA_AGENT_PACKAGE_LOCK_SHA256\}  package-lock\.json" \| sha256sum -c -/g)?.length,
+    2,
+  );
   assert.match(dockerfile, /git remote add origin https:\/\/github\.com\/maka-agent\/maka-agent\.git/);
   assert.match(dockerfile, /npm ci --ignore-scripts --audit=false --fund=false/);
   assert.match(dockerfile, /npm prune --omit=dev --ignore-scripts/);

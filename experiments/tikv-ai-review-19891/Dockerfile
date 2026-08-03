@@ -185,9 +185,10 @@ RUN set -eux; \
     npm --workspace @maka/computer-use run build; \
     npm --workspace @maka/headless run build; \
     npm --workspace maka-agent run build; \
-    npm prune --omit=dev --ignore-scripts --audit=false --fund=false; \
+    npm prune --omit=dev --ignore-scripts --audit=false --fund=false --package-lock=false; \
     npm rebuild node-pty --foreground-scripts; \
     node -e "Promise.all([import('./packages/cli/dist/run-command.js'), import('./packages/cli/dist/runtime-bootstrap.js'), import('./packages/core/dist/model-thinking.js')])"; \
+    echo "${MAKA_AGENT_PACKAGE_LOCK_SHA256}  package-lock.json" | sha256sum -c -; \
     printf '%s\n' "${MAKA_AGENT_COMMIT}" > SOURCE_COMMIT; \
     sha256sum package-lock.json > PACKAGE_LOCK_SHA256; \
     find packages/core/dist packages/storage/dist packages/runtime/dist packages/cli/dist \
