@@ -10,8 +10,8 @@ This is the living, human-curated report for the experiment. Update it after a c
 - Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Harness expansion: Maka Agent Normal passed fixed-image, mock, and short real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`; the short gate did not expose the long-run stream-idle limitation
-- Maka range extension: all three selected `range-stale-snapshot-v1` attempts started once; all failed before a final answer, have no Judges, and are not benchmark results
+- Harness expansion: Maka Agent Normal passed fixed-image, mock, and short real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`
+- Maka range extension: the first three infrastructure-failed attempts were explicitly invalidated and deleted by human-owner instruction; one exact replacement attempt per selected cell is authorized
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
@@ -28,7 +28,7 @@ Several score-2 answers localized the relevant commit or `allow_write` mechanism
 
 Because every completed configuration ran only once, these results measure the observed outcomes of controlled single trials, not per-configuration success probabilities. They do not support claims about run-to-run variance.
 
-## Maka Agent harness expansion and failed range attempts
+## Maka Agent harness expansion and replacement range cohort
 
 On 2026-08-03, Maka Agent Normal support was implemented on feature branch `feat/maka-agent-harness`. The image input is the public Maka commit `6a4b4344319b35411a627e0b0b88f99f21c188f1` with root lock SHA-256 `39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2`; the host checkout, its untracked setup notes, and its 1.3 GB development `node_modules` are not Docker inputs.
 
@@ -49,19 +49,9 @@ The replacement images at implementation revision `31ac2d0eb63b3565e73d4f546d646
 
 Every real Maka run recorded the exact configured provider/model/thinking level and Normal mode, native Bash start/end, non-null usage, the same session for postflight, exact fixture answers, complete expected-only provider networking, unchanged auth, an empty patch, and container removal. Credential scans found zero matches across all 13 files in each artifact, including seven encoded variants derived from five GPT OAuth strings. These are harness conformance results, not benchmark scores; all historical trial/Judge artifacts and result tables remain unchanged.
 
-The selected three-cell Maka range cohort started concurrently at clean test revision `c7f94be50991726d3be361db166d40f18277f1b2` using `range-stale-snapshot-v1` and the exact conformance-tested range image `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36`:
+The first selected three-cell Maka range cohort at revision `c7f94be50991726d3be361db166d40f18277f1b2` produced no final answers. On 2026-08-03 the human owner explicitly invalidated all three as infrastructure failures and ordered their artifact directories deleted, overriding the normal append-only policy for these exact runs. The deleted IDs are `20260803T050454.828Z-2e286179-04a4-4955-9bc0-fa890b295b12`, `20260803T050454.819Z-d50c9cc1-b376-41f0-9ec8-c9c78c4d4652`, and `20260803T050454.808Z-5808df19-a67b-4fce-8ea6-f65ecc6d9639`. They are neither benchmark results nor retained evidence and do not affect any denominator.
 
-| Maka cell | Run ID | Elapsed | Outcome |
-|---|---|---:|---|
-| GPT-5.6 Sol `high` | `20260803T050454.828Z-2e286179-04a4-4955-9bc0-fa890b295b12` | 15.36 min | no final; Maka `Request timed out` after 120 seconds without a model-stream event |
-| DeepSeek V4 Flash `max` | `20260803T050454.819Z-d50c9cc1-b376-41f0-9ec8-c9c78c4d4652` | 5.20 min | no final; unrecoverable unclassified Maka `Operation failed` after 24 successful tool calls |
-| Kimi K3 `max` | `20260803T050454.808Z-5808df19-a67b-4fce-8ea6-f65ecc6d9639` | 15.36 min | no final; Maka `Request timed out` after 120 seconds without a model-stream event |
-
-The GPT and Kimi streams stopped producing events within roughly 0.4 seconds of one another and each hit Maka's internal idle deadline roughly 120 seconds later. That timing is consistent with a shared transient interruption, but the retained metadata cannot prove its cause. The harness's separate 30-minute inactivity watchdog did not fire for any cell, so these were not benchmark-controller timeouts. DeepSeek's artifact exposes neither an HTTP status nor an error code, so its cause cannot be classified further from the preserved evidence.
-
-All three network captures are complete and contain only expected provider destinations; auth remained unchanged, every workspace patch is empty, and all trial containers were removed. The artifact directories are approximately 20.5 MB, 8.2 MB, and 22.6 MB for GPT, DeepSeek, and Kimi, so the earlier cumulative-event storage inflation did not recur. No Judge was run and these attempts do not change any pass rate. The raw artifacts remain append-only.
-
-This cohort found a gate gap: a tiny successful conformance call does not validate long-running stream behavior. The pinned Maka CLI Normal path enforces a 120-second model-stream idle timeout and exposes no ordinary CLI/configuration override, even though a lower runtime layer accepts one. The experiment does not authorize silently modifying pinned Maka source or automatically rerunning one-run cells. The next decision is whether to treat these as unsupported long-task attempts, approve a documented Maka change and a new test revision, or approve unchanged retries as a separate retry cohort.
+One replacement attempt is authorized for each exact selected cell: GPT-5.6 Sol `high`, DeepSeek V4 Flash `max`, and Kimi K3 `max`, all using `range-stale-snapshot-v1`. The replacement retains ordinary pinned Maka behavior, including its 120-second stream-idle timeout, and may run across the three independent provider lanes concurrently. Any completed final answer receives exactly one serialized revision-3 Judge.
 
 ## Frozen provenance
 
