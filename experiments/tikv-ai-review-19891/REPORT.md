@@ -10,8 +10,8 @@ This is the living, human-curated report for the experiment. Update it after a c
 - Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Harness expansion complete: Maka Agent Normal passed fixed-image, mock, and real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`; no Maka benchmark trial has started
-- Next decision: select whether and where to add Maka benchmark trials; do not aggregate them with the historical control revision without an explicit comparison decision
+- Harness expansion complete: Maka Agent Normal passed fixed-image, mock, and real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`
+- Maka range extension selected: one `range-stale-snapshot-v1` run each for GPT `high`, DeepSeek `max` only, and Kimi `max`; report this three-cell extension separately from the historical primary denominator
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
