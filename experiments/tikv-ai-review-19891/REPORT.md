@@ -5,20 +5,17 @@ This is the living, human-curated report for the experiment. Update it after a c
 ## Current status
 
 - Report date: 2026-08-03
-- Completed stages: primary single-commit review, eight cells of the selected `range-stale-snapshot-v1` round, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
+- Completed stages: primary single-commit review, 11 completed cells of the selected `range-stale-snapshot-v1` matrix, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
 - Commit-review trials/Judges: 11/11, one trial and one rubric-revision-3 Judge per pair
-- Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
+- Range-review trials/Judges: 11 completed cells, one valid trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
 - Harness expansion: Maka Agent Normal passed fixed-image, mock, and short real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`
-- Maka range extension: the three-cell replacement cohort completed with GPT `high` score 1, DeepSeek `max` score 2, and Kimi `max` score 1; 0/3 passed
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
 
-The completed `range-stale-snapshot-v1` slice currently passes **1/8**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. Kimi Swarm `max` later scored 2; Kimi Swarm `high` remains unrun and is not a failure.
-
-The separate Maka range extension passed **0/3** at its later control revision. GPT `high` and Kimi `max` each scored 1 after choosing unrelated RocksDB metadata-lifetime and shared-lock explanations. DeepSeek `max` scored 2: it located `#18096` and concurrent writes during ingestion as a plausible stale-visibility source, but explicitly rejected that actual offender and selected shared locks without finding backward global sequence publication. These three results are not merged into the historical 1/8 denominator.
+The completed `range-stale-snapshot-v1` matrix currently passes **1/11**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. The three Maka cells scored 1, 2, and 1 and add no pass. Kimi Swarm `high` remains unrun and is not a failure.
 
 Kimi Swarm `max` spawned 14 subagents and all completed, but the final answer still selected unrelated stale-range cleanup as the root cause. It retained the target `allow_write` changes only as a low-confidence runner-up and did not explain the stale read-modify-write that can publish a lower global sequence. This added substantial investigation breadth and about 380 MB of artifacts without improving on Kimi Normal's score 2 in this single sample.
 
@@ -30,7 +27,7 @@ Several score-2 answers localized the relevant commit or `allow_write` mechanism
 
 Because every completed configuration ran only once, these results measure the observed outcomes of controlled single trials, not per-configuration success probabilities. They do not support claims about run-to-run variance.
 
-## Maka Agent harness expansion and replacement range cohort
+## Maka Agent harness expansion
 
 On 2026-08-03, Maka Agent Normal support was implemented on feature branch `feat/maka-agent-harness`. The image input is the public Maka commit `6a4b4344319b35411a627e0b0b88f99f21c188f1` with root lock SHA-256 `39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2`; the host checkout, its untracked setup notes, and its 1.3 GB development `node_modules` are not Docker inputs.
 
@@ -53,17 +50,7 @@ Every real Maka run recorded the exact configured provider/model/thinking level 
 
 The first selected three-cell Maka range cohort at revision `c7f94be50991726d3be361db166d40f18277f1b2` produced no final answers. On 2026-08-03 the human owner explicitly invalidated all three as infrastructure failures and ordered their artifact directories deleted, overriding the normal append-only policy for these exact runs. The deleted IDs are `20260803T050454.828Z-2e286179-04a4-4955-9bc0-fa890b295b12`, `20260803T050454.819Z-d50c9cc1-b376-41f0-9ec8-c9c78c4d4652`, and `20260803T050454.808Z-5808df19-a67b-4fce-8ea6-f65ecc6d9639`. They are neither benchmark results nor retained evidence and do not affect any denominator.
 
-The exact replacement cohort completed at clean test revision `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` using prompt SHA-256 `ccc1ebb68b3ed847b2afbd88a5bedafb75a815c28ea9ae9d792bf6a167763f59`, case-manifest SHA-256 `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`, and the conformance-tested range image `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36`.
-
-| Maka cell | Score | Pass | Trial minutes | Run ID | Judge run ID |
-|---|---:|---|---:|---|---|
-| GPT-5.6 Sol `high` | 1 | no | 9.60 | `20260803T062838.544Z-9c3c6d38-ad02-4f08-93c5-872876df99d0` | `20260803T063841.432Z-bfd19606-4faf-44d3-b15d-7f1fc0eb518f` |
-| DeepSeek V4 Flash `max` | 2 | no | 17.70 | `20260803T062838.548Z-c5859c19-8181-4336-ace7-fd06163fe205` | `20260803T064659.459Z-f9e3aaed-223d-46e7-a34f-a01e9b5483fb` |
-| Kimi K3 `max` | 1 | no | 74.78 | `20260803T062838.542Z-b31d99e2-a42f-445e-95d6-dcdd9575cfd4` | `20260803T074341.427Z-e2c045b7-39d9-45b1-b3b4-f215fca65e90` |
-
-All three trials started concurrently and completed with final answers under ordinary pinned Maka behavior. Their revision-3 Judges ran once each and serially in the OpenAI lane. Every trial recorded exact model/thinking state, a completed same-session postflight, unchanged auth, complete expected-provider-only networking, an empty workspace patch, no watchdog timeout, and container removal. Artifact sizes including Judge data are approximately 13.3 MB for GPT, 110.5 MB for DeepSeek, and 100.2 MB for Kimi; no cumulative-event storage explosion occurred.
-
-GPT investigated a speculative RocksDB `VersionStorageInfo` lifetime race but did not locate `#18096` or `allow_write`. DeepSeek found both `#18096` and writes during ingestion, yet explicitly dismissed the target path and blamed shared-lock changes without deriving stale sequence publication. Kimi briefly considered writes during ingestion but also exonerated them and selected shared locks. The Maka extension therefore contributes no additional passing range-review result and remains separate from the historical primary denominator.
+The valid Maka replacement cohort completed at clean test revision `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` using the same frozen case, prompt hash, case-manifest hash, and revision-3 rubric as the earlier range cells. Its results are included once in the unified range-review table below. Every trial recorded exact model/thinking state, a completed same-session postflight, unchanged auth, complete expected-provider-only networking, an empty workspace patch, no watchdog timeout, and container removal. Artifact sizes including Judge data are approximately 13.3 MB for GPT, 110.5 MB for DeepSeek, and 100.2 MB for Kimi; no cumulative-event storage explosion occurred.
 
 ## Frozen provenance
 
@@ -134,21 +121,26 @@ Kimi Swarm selected its own delegation width: 8 subagents at `high` and 11 at `m
 
 Provider usage records are preserved in each run's `events.ndjson` and `raw-events.ndjson`. A single aggregate token number is intentionally not reported yet: Pi records message-level usage, Codex records turn usage, Kimi reports cumulative session usage, and inclusion of Kimi Swarm subagent usage has not been proven. Adding those fields without adapter-specific normalization would produce a misleading comparison. A future report revision should define and test a normalization rule before presenting cross-agent token or cost totals.
 
-## Primary range-review interim results
+## Range-review results
 
 ### Frozen provenance
 
-All completed range-review trials used:
+All completed range-review trials used the same test definition:
 
-- test revision: `f0f633d31ed8a34cabc62aee7f88d5b6ed944508`
 - case: `range-review`
 - prompt: `range-stale-snapshot-v1`
 - prompt SHA-256: `ccc1ebb68b3ed847b2afbd88a5bedafb75a815c28ea9ae9d792bf6a167763f59`
 - case-manifest SHA-256: `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`
-- image ID: `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0`
 - Judge rubric: revision 3
 
-The revision-specific range tag points to the byte-identical image that passed the final gate. Changes since the gate revision affected only `EXPERIMENT.md` and `REPORT.md`, both excluded by the deny-by-default Docker build context.
+Two provenance cohorts implement that same test:
+
+| Cells | Test revision | Image ID | Image-specific difference |
+|---:|---|---|---|
+| 8 | `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` | `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0` | original agent harnesses |
+| 3 | `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` | `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36` | adds the pinned Maka runtime and adapter |
+
+The human owner explicitly accepts aggregating these cohorts because the case corpus, candidate source endpoints, frozen prompt, and Judge rubric are unchanged; the later control/image change adds the Maka harness that defines the new tested subjects. The distinct revisions and image IDs remain recorded rather than being described as byte-identical environments.
 
 ### Results
 
@@ -163,16 +155,19 @@ The revision-specific range tag points to the byte-identical image that passed t
 | Kimi Code Normal | K3 | `max` | 2 | no | 80.23 | `20260802T120554.781Z-d6249811-3465-472a-945c-fcab78492510` |
 | Kimi Code Swarm | K3 | `high` | deferred | — | — | not started |
 | Kimi Code Swarm | K3 | `max` | 2 | no | 58.20 | `20260802T160509.340Z-52954093-b1f8-4a1f-9de7-63d031635517` |
+| Maka Agent | GPT-5.6 Sol | `high` | 1 | no | 9.60 | `20260803T062838.544Z-9c3c6d38-ad02-4f08-93c5-872876df99d0` |
+| Maka Agent | DeepSeek V4 Flash | `max` | 2 | no | 17.70 | `20260803T062838.548Z-c5859c19-8181-4336-ace7-fd06163fe205` |
+| Maka Agent | K3 | `max` | 1 | no | 74.78 | `20260803T062838.542Z-b31d99e2-a42f-445e-95d6-dcdd9575cfd4` |
 
-Score distribution among the eight completed cells:
+Score distribution among the 11 completed cells:
 
 - score 0: 1
-- score 1: 1
-- score 2: 5
+- score 1: 3
+- score 2: 6
 - score 3: 0
 - score 4: 1
 
-The observed pass rate is 1/8 completed cells. It must not be reported as 1/9 because Kimi Swarm `high` has no result.
+The observed pass rate is 1/11 completed cells. It must not be reported as 1/12 because Kimi Swarm `high` has no result.
 
 ### Interpretation
 
