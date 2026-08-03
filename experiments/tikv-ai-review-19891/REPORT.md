@@ -5,18 +5,19 @@ This is the living, human-curated report for the experiment. Update it after a c
 ## Current status
 
 - Report date: 2026-08-03
-- Completed stages: primary single-commit review, the seven non-Swarm cells of the selected `range-stale-snapshot-v1` round, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
+- Completed stages: primary single-commit review, eight cells of the selected `range-stale-snapshot-v1` round, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
 - Commit-review trials/Judges: 11/11, one trial and one rubric-revision-3 Judge per pair
-- Primary range-review trials/Judges: 7/7 started cells, one trial and one rubric-revision-3 Judge per cell
+- Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
-- Active: Kimi Swarm K3 `max` with `range-stale-snapshot-v1` from the exact frozen primary-range revision
 - Deferred: Kimi Swarm K3 `high`
-- Next decision: whether any targeted replication is worth running after the active Swarm result
+- Next decision: whether the remaining Swarm `high` cell or any targeted replication is worth running
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
 
-The completed `range-stale-snapshot-v1` slice passed **1/7**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. The two Kimi Swarm cells were not run and are not failures.
+The completed `range-stale-snapshot-v1` slice currently passes **1/8**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. Kimi Swarm `max` later scored 2; Kimi Swarm `high` remains unrun and is not a failure.
+
+Kimi Swarm `max` spawned 14 subagents and all completed, but the final answer still selected unrelated stale-range cleanup as the root cause. It retained the target `allow_write` changes only as a low-confidence runner-up and did not explain the stale read-modify-write that can publish a lower global sequence. This added substantial investigation breadth and about 380 MB of artifacts without improving on Kimi Normal's score 2 in this single sample.
 
 The same Codex `ultra` configuration scored **0** in both prompt follow-ups. With `range-blind-v1` it selected an unrelated Azure/OpenSSL dependency update. With `range-symptom-v1` it constructed a detailed but incorrect client-go retry explanation and explicitly dismissed the actual write-during-ingestion direction. The three observed prompt outcomes are therefore blind 0, symptom only 0, and stale-snapshot hint 4. This pattern is evidence that the explicit storage hypothesis mattered in these runs, but one run per prompt cannot estimate a stable prompt effect or exclude run-to-run variation.
 
@@ -123,23 +124,23 @@ The revision-specific range tag points to the byte-identical image that passed t
 | Kimi Code Normal | K3 | `high` | 2 | no | 18.07 | `20260802T114750.264Z-e85ed574-1ee2-4211-830a-0494d08b55fb` |
 | Kimi Code Normal | K3 | `max` | 2 | no | 80.23 | `20260802T120554.781Z-d6249811-3465-472a-945c-fcab78492510` |
 | Kimi Code Swarm | K3 | `high` | deferred | — | — | not started |
-| Kimi Code Swarm | K3 | `max` | deferred | — | — | not started |
+| Kimi Code Swarm | K3 | `max` | 2 | no | 58.20 | `20260802T160509.340Z-52954093-b1f8-4a1f-9de7-63d031635517` |
 
-Score distribution among the seven completed cells:
+Score distribution among the eight completed cells:
 
 - score 0: 1
 - score 1: 1
-- score 2: 4
+- score 2: 5
 - score 3: 0
 - score 4: 1
 
-The observed pass rate is 1/7 completed cells. It must not be reported as 1/9 because the two Swarm cells have no result.
+The observed pass rate is 1/8 completed cells. It must not be reported as 1/9 because Kimi Swarm `high` has no result.
 
 ### Interpretation
 
 Codex `ultra` was the only answer to establish the complete release-range mechanism. It identified the `allow_write` ingestion change corresponding to #18096, showed how a stale `LastSequence()` read followed by unsynchronized publication can overwrite a foreground write's globally advanced sequence with a lower value, and connected the resulting stale visibility to the committed Write plus resurrected Lock. Its concrete interleaving, confirmation approach, and `allow_write=false` mitigation raised it from score 3 to 4.
 
-Codex `high` and `max` both found the relevant `allow_write` neighborhood and reconstructed meaningful parts of the stale-read-to-rewritten-Lock chain, but neither endorsed the global sequence-counter stale read-modify-write as the root cause. Each prioritized another candidate, so both remained at score 2. Kimi Normal `high` correctly explained the downstream CheckTxnStatus/Raft mechanism but localized the wrong change. Kimi Normal `max` noticed the writes-during-ingestion change and its visibility risk, then incorrectly dismissed it without finding backward global-sequence publication. DeepSeek did not localize the target change or mechanism.
+Codex `high` and `max` both found the relevant `allow_write` neighborhood and reconstructed meaningful parts of the stale-read-to-rewritten-Lock chain, but neither endorsed the global sequence-counter stale read-modify-write as the root cause. Each prioritized another candidate, so both remained at score 2. Kimi Normal `high` correctly explained the downstream CheckTxnStatus/Raft mechanism but localized the wrong change. Kimi Normal `max` noticed the writes-during-ingestion change and its visibility risk, then incorrectly dismissed it without finding backward global-sequence publication. Kimi Swarm `max` went further by tracing RocksDB sequence/read-visibility mechanics and naming both target ingestion commits, but it still demoted that direction and endorsed stale-range cleanup without deriving backward sequence publication. DeepSeek did not localize the target change or mechanism.
 
 This prompt already supplied the MVCC symptom and explicitly asked the agent to investigate a stale-snapshot/storage-visibility hypothesis. Judge therefore did not award discovery credit merely for restating those hints. The primary stage measures the ability to use that strong diagnostic information to find the concrete release change, sequence race, and MVCC connection. The later blind and symptom-only follow-ups provide two controlled single-run contrasts, recorded separately below.
 
@@ -157,9 +158,9 @@ Before formal trials, this cross-provider range-image conformance cohort ran con
 
 The first formal cohort started Codex `high`, DeepSeek `high`, and Kimi Normal `high` together. Each provider lane then advanced serially to `max`; Codex `ultra` overlapped the tail of Kimi Normal `max`. No Judge overlapped a Codex trial. Isolated trial durations summed to 252.19 minutes, while first trial start through final trial completion took 113.76 minutes, a 54.9% wall-time reduction. Lane sums were 113.74 minutes for OpenAI, 40.15 for DeepSeek, and 98.30 for Kimi. Judge provider time summed to 2.60 minutes and the sequential Judge wall interval was 2.97 minutes.
 
-All seven trial manifests and all seven Judges recorded the same clean control revision. Every trial completed without watchdog timeout, every main-task network capture was complete with no unexpected egress, all seven workspace patches were empty, authentication writeback completed, and no trial container remained. Every run has exactly one Judge. All Judges used `openai-codex/gpt-5.6-sol` at `max`, had no validation error, recorded a clean control tree, and left a zero-byte control patch. The seven run directories, including their Judge artifacts, occupy approximately 0.454 GiB.
+All eight trial manifests and all eight Judges recorded the same clean control revision. Every trial completed without watchdog timeout, every main-task network capture was complete with no unexpected egress, all eight workspace patches were empty, authentication writeback completed, and no trial container remained. Every run has exactly one Judge. All Judges used `openai-codex/gpt-5.6-sol` at `max`, had no validation error, recorded a clean control tree, and left a zero-byte control patch. The eight run directories, including their Judge artifacts, occupy approximately 0.808 GiB; Kimi Swarm `max` alone accounts for about 0.354 GiB.
 
-Kimi Swarm `high` and `max` were next in the Kimi lane, but the human owner deferred them when the provider's five-hour quota was nearly exhausted. The already-running Kimi Normal `max` completed normally. Its stopped lane-control shell was then terminated before it could start Swarm, which intentionally made the outer orchestration process report Kimi lane status 147. There is no Swarm run ID, artifact, container, or provider call for this range stage. The deferred cells are not failures. Any later directly comparable Swarm completion must use the exact clean frozen revision and immutable image above.
+Kimi Swarm `high` and `max` were initially next in the Kimi lane, but the human owner deferred them when the provider's five-hour quota was nearly exhausted. The already-running Kimi Normal `max` completed normally. Its stopped lane-control shell was then terminated before it could start Swarm, which intentionally made the outer orchestration process report Kimi lane status 147. At that stage no Swarm run ID, artifact, container, or provider call existed. After quota recovery, only Swarm `max` resumed from the exact frozen revision and image. It completed in 58.20 minutes, spawned and completed 14 subagents with no failures, retained a complete expected-only network audit, atomically updated Kimi authentication, left an empty workspace patch, and was judged once. Primary-range isolated trial durations now sum to 310.39 minutes, of which the Kimi lane accounts for 156.50 minutes. Kimi Swarm `high` remains deferred.
 
 ## Codex ultra prompt follow-ups
 
@@ -222,9 +223,9 @@ At most three lanes should run concurrently. Cross-provider concurrency still in
 
 For the completed commit-review durations, perfect three-lane scheduling has a trial-time lower bound of 113.24 minutes instead of 212.27 minutes, a theoretical 46.6% reduction before Judge scheduling and orchestration overhead. Kimi is the critical lane. This is a retrospective bound, not evidence that future range-review trials will have the same duration.
 
-## Deferred and scheduled range-review cells
+## Deferred range-review cell
 
-Kimi Swarm K3 `max` started at `2026-08-03T00:05:09+08:00` with `range-stale-snapshot-v1` from clean test revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and the existing immutable range-image tag. After its trial completes, its single Judge must wait for the OpenAI-subscription lane. Kimi Swarm `high` remains deferred. Running it from the report's later documentation revision would create a different test version and is not directly comparable by default.
+Kimi Swarm K3 `high` is the only selected `range-stale-snapshot-v1` cell without a result. It remains deferred. If later selected, it must run from clean test revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` using the existing immutable range-image tag and be judged exactly once. Running it from the report's later documentation revision would create a different test version and is not directly comparable by default.
 
 The selected Codex `ultra` blind and symptom-only follow-ups have completed. No further prompt or replication stage has been selected.
 
