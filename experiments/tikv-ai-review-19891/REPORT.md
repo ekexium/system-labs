@@ -10,8 +10,8 @@ This is the living, human-curated report for the experiment. Update it after a c
 - Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Harness expansion in progress: Maka Agent Normal is implemented locally for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`; no Maka benchmark trial has started
-- Next gate: revision-specific fixed images, mock conformance on both images, then the four short real Maka conformance cells; benchmark selection comes only after that evidence
+- Harness expansion complete: Maka Agent Normal passed fixed-image, mock, and real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`; no Maka benchmark trial has started
+- Next decision: select whether and where to add Maka benchmark trials; do not aggregate them with the historical control revision without an explicit comparison decision
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
@@ -32,9 +32,22 @@ Because every completed configuration ran only once, these results measure the o
 
 On 2026-08-03, Maka Agent Normal support was implemented on feature branch `feat/maka-agent-harness`. The image input is the public Maka commit `6a4b4344319b35411a627e0b0b88f99f21c188f1` with root lock SHA-256 `39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2`; the host checkout, its untracked setup notes, and its 1.3 GB development `node_modules` are not Docker inputs.
 
-The cold Linux builder completed from the pinned source. It compiled the eight runtime workspaces, pruned 445 development packages, rebuilt `node-pty`, imported the exact CLI/runtime/model-metadata modules used by the adapter, and passed a real Linux PTY smoke. The resulting copied Maka tree is about 306 MB: about 238 MB production `node_modules` plus 63 MB packages. It is one shared content layer for the two case images, not two independent host checkouts. The temporary full builder image is about 3.81 GB because it also contains the benchmark's existing compiler-heavy `system-base`; Maka's own final builder layer is about 524 MB by Docker history.
+The cold Linux builder completed from the pinned source. It compiled the eight runtime workspaces, production-pruned the install, rebuilt `node-pty`, imported the exact CLI/runtime/model-metadata modules used by the adapter, and passed a real Linux PTY smoke. The final copied Maka tree is 289,879,616 bytes and is one shared content layer for the two case images, not two independent host checkouts. The temporary full builder image was about 3.81 GB because it also contained the benchmark's existing compiler-heavy `system-base`; it is not a required retained image.
 
-The local harness suite currently passes 49/49 tests. Covered behavior includes the exact model/thinking matrix, rejection of levels Maka would otherwise silently omit, native `SessionEvent` tool capture, terminal `InvocationResult` final freezing, same-session postflight resume, Normal-mode tool-surface restrictions, provider-specific network classification, and minimal one-entry credential staging. The first revision-specific case images completed all TiKV/client-go prewarm checks, but an independent metadata smoke rejected both before conformance: `npm prune` had rewritten Maka's root lockfile after its input hash was checked, so the embedded provenance described the post-prune file instead of the frozen upstream input. The builder now prevents that rewrite and revalidates the lock after all build actions; replacement images and real provider behavior, token usage, OAuth refresh/writeback, and network capture remain pending conformance. Existing trial/Judge artifacts and result tables are unchanged.
+The local harness suite passes 49/49 tests. Covered behavior includes the exact model/thinking matrix, rejection of levels Maka would otherwise silently omit, native `SessionEvent` tool capture, terminal `InvocationResult` final freezing, same-session postflight resume, Normal-mode tool-surface restrictions, provider-specific network classification, and minimal one-entry credential staging. The first revision-specific case images completed all TiKV/client-go prewarm checks, but an independent metadata smoke rejected both before conformance: `npm prune` had rewritten Maka's root lockfile after its input hash was checked, so the embedded provenance described the post-prune file instead of the frozen upstream input. The replacement builder prevents that rewrite and revalidates the lock after all build actions.
+
+The replacement images at implementation revision `31ac2d0eb63b3565e73d4f546d646f75a5233618` passed their image smoke and all six conformance runs. The commit-review image is `sha256:3af71bbacd53d722ba283fb86f43da3c948fc40a1142cc348eb4c02714f8e9b8` (37,907,930,466 bytes); the range-review image is `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36` (62,017,908,383 bytes). Both mock runs passed with clean trees, sealed zero-record networking, empty patches, and container removal.
+
+| Gate cell | Case | Conformance run |
+|---|---|---|
+| Mock | commit review | `conformance-20260803T045503.843Z-d0bbb522-1cd6-4735-b345-fb0d43497cff` |
+| Mock | range review | `conformance-20260803T045503.872Z-d75cfd4f-2210-4ebd-b51e-d8e2152d6e51` |
+| Maka + DeepSeek V4 Flash `high` | range review | `conformance-20260803T045544.375Z-a2f8a8fa-5345-4dc3-bde5-1bbd4528ae18` |
+| Maka + GPT-5.6 Sol `high` | commit review | `conformance-20260803T045702.850Z-529f2e82-e4ea-478e-87a3-43f3b04643ae` |
+| Maka + DeepSeek V4 Flash `max` | commit review | `conformance-20260803T045702.846Z-376ec0cf-1fdd-4d7c-9b54-83a330cff746` |
+| Maka + Kimi K3 `max` | commit review | `conformance-20260803T045702.849Z-ab043fc0-ff2c-4987-b7cc-a618078d5dc9` |
+
+Every real Maka run recorded the exact configured provider/model/thinking level and Normal mode, native Bash start/end, non-null usage, the same session for postflight, exact fixture answers, complete expected-only provider networking, unchanged auth, an empty patch, and container removal. Credential scans found zero matches across all 13 files in each artifact, including seven encoded variants derived from five GPT OAuth strings. These are harness conformance results, not benchmark scores; all historical trial/Judge artifacts and result tables remain unchanged.
 
 ## Frozen provenance
 
