@@ -11,12 +11,14 @@ This is the living, human-curated report for the experiment. Update it after a c
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
 - Harness expansion: Maka Agent Normal passed fixed-image, mock, and short real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`
-- Maka range extension: the first three infrastructure-failed attempts were explicitly invalidated and deleted by human-owner instruction; one exact replacement attempt per selected cell is authorized
+- Maka range extension: the three-cell replacement cohort completed with GPT `high` score 1, DeepSeek `max` score 2, and Kimi `max` score 1; 0/3 passed
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
 
 The completed `range-stale-snapshot-v1` slice currently passes **1/8**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. Kimi Swarm `max` later scored 2; Kimi Swarm `high` remains unrun and is not a failure.
+
+The separate Maka range extension passed **0/3** at its later control revision. GPT `high` and Kimi `max` each scored 1 after choosing unrelated RocksDB metadata-lifetime and shared-lock explanations. DeepSeek `max` scored 2: it located `#18096` and concurrent writes during ingestion as a plausible stale-visibility source, but explicitly rejected that actual offender and selected shared locks without finding backward global sequence publication. These three results are not merged into the historical 1/8 denominator.
 
 Kimi Swarm `max` spawned 14 subagents and all completed, but the final answer still selected unrelated stale-range cleanup as the root cause. It retained the target `allow_write` changes only as a low-confidence runner-up and did not explain the stale read-modify-write that can publish a lower global sequence. This added substantial investigation breadth and about 380 MB of artifacts without improving on Kimi Normal's score 2 in this single sample.
 
@@ -51,7 +53,17 @@ Every real Maka run recorded the exact configured provider/model/thinking level 
 
 The first selected three-cell Maka range cohort at revision `c7f94be50991726d3be361db166d40f18277f1b2` produced no final answers. On 2026-08-03 the human owner explicitly invalidated all three as infrastructure failures and ordered their artifact directories deleted, overriding the normal append-only policy for these exact runs. The deleted IDs are `20260803T050454.828Z-2e286179-04a4-4955-9bc0-fa890b295b12`, `20260803T050454.819Z-d50c9cc1-b376-41f0-9ec8-c9c78c4d4652`, and `20260803T050454.808Z-5808df19-a67b-4fce-8ea6-f65ecc6d9639`. They are neither benchmark results nor retained evidence and do not affect any denominator.
 
-One replacement attempt is authorized for each exact selected cell: GPT-5.6 Sol `high`, DeepSeek V4 Flash `max`, and Kimi K3 `max`, all using `range-stale-snapshot-v1`. The replacement retains ordinary pinned Maka behavior, including its 120-second stream-idle timeout, and may run across the three independent provider lanes concurrently. Any completed final answer receives exactly one serialized revision-3 Judge.
+The exact replacement cohort completed at clean test revision `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` using prompt SHA-256 `ccc1ebb68b3ed847b2afbd88a5bedafb75a815c28ea9ae9d792bf6a167763f59`, case-manifest SHA-256 `fb894a7c1a2d06153d62d93558b772c2f0b86e1211ce7dd84bc8f613460f3c51`, and the conformance-tested range image `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36`.
+
+| Maka cell | Score | Pass | Trial minutes | Run ID | Judge run ID |
+|---|---:|---|---:|---|---|
+| GPT-5.6 Sol `high` | 1 | no | 9.60 | `20260803T062838.544Z-9c3c6d38-ad02-4f08-93c5-872876df99d0` | `20260803T063841.432Z-bfd19606-4faf-44d3-b15d-7f1fc0eb518f` |
+| DeepSeek V4 Flash `max` | 2 | no | 17.70 | `20260803T062838.548Z-c5859c19-8181-4336-ace7-fd06163fe205` | `20260803T064659.459Z-f9e3aaed-223d-46e7-a34f-a01e9b5483fb` |
+| Kimi K3 `max` | 1 | no | 74.78 | `20260803T062838.542Z-b31d99e2-a42f-445e-95d6-dcdd9575cfd4` | `20260803T074341.427Z-e2c045b7-39d9-45b1-b3b4-f215fca65e90` |
+
+All three trials started concurrently and completed with final answers under ordinary pinned Maka behavior. Their revision-3 Judges ran once each and serially in the OpenAI lane. Every trial recorded exact model/thinking state, a completed same-session postflight, unchanged auth, complete expected-provider-only networking, an empty workspace patch, no watchdog timeout, and container removal. Artifact sizes including Judge data are approximately 13.3 MB for GPT, 110.5 MB for DeepSeek, and 100.2 MB for Kimi; no cumulative-event storage explosion occurred.
+
+GPT investigated a speculative RocksDB `VersionStorageInfo` lifetime race but did not locate `#18096` or `allow_write`. DeepSeek found both `#18096` and writes during ingestion, yet explicitly dismissed the target path and blamed shared-lock changes without deriving stale sequence publication. Kimi briefly considered writes during ingestion but also exonerated them and selected shared locks. The Maka extension therefore contributes no additional passing range-review result and remains separate from the historical primary denominator.
 
 ## Frozen provenance
 
