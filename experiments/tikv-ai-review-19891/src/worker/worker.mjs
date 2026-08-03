@@ -2,6 +2,7 @@
 import { createInterface } from 'node:readline';
 import { emit, runJsonlProcess } from './protocol.mjs';
 import { createKimiAdapter } from './kimi-adapter.mjs';
+import { createMakaAdapter } from './maka-adapter.mjs';
 import { createPiAdapter } from './pi-adapter.mjs';
 
 const config = JSON.parse(process.env.BENCH_WORKER_CONFIG ?? '{}');
@@ -70,6 +71,7 @@ async function createAdapter() {
   if (config.adapter === 'pi') return createPiAdapter(config);
   if (config.adapter === 'codex') return codexAdapter();
   if (config.adapter === 'kimi-normal' || config.adapter === 'kimi-swarm') return createKimiAdapter(config);
+  if (config.adapter === 'maka') return createMakaAdapter(config);
   if (config.adapter === 'mock') return mockAdapter();
   throw new Error(`Unsupported adapter: ${config.adapter}`);
 }

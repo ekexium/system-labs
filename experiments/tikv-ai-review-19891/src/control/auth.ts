@@ -41,7 +41,28 @@ async function replaceJson(path: string, value: unknown): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 function equal(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-type AuthenticationDirectory = '.pi' | '.codex' | '.kimi-code';
+type AuthenticationDirectory = '.pi' | '.codex' | '.kimi-code' | '.config/Maka';
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function withCredentialFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> {
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    try {
+      await mkdir(lockPath);
+      break;
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'EEXIST') throw error;
+      if (Date.now() >= deadline) {
+        throw new Error(`Maka credentials are locked by another process (${lockPath}); the harness never steals this lock`);
+      }
+      await delay(25);
+    }
+  }
+  try { return await fn(); }
+  finally { await rm(lockPath, { recursive: true, force: true }); }
+}
 
 async function install(
   root: string,
@@ -127,7 +148,133 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
     };
   }
 
+  if (agent.adapter === 'maka') return stageMaka(root, home, agent);
+
   return stageKimi(root, home);
+}
+
+function stringMap(value: unknown, label: string): Record<string, string> {
+  const source = object(value, label);
+  const result: Record<string, string> = {};
+  for (const [key, item] of Object.entries(source)) {
+    if (typeof item !== 'string') throw new Error(`${label}.${key} must be a string`);
+    result[key] = item;
+  }
+  return result;
+}
+
+function makaCredentialKind(providerType: string): 'apiKey' | 'oauthToken' {
+  if (providerType === 'openai-codex') return 'oauthToken';
+  if (providerType === 'deepseek' || providerType === 'kimi-coding-plan') return 'apiKey';
+  throw new Error(`Unsupported Maka credential provider: ${providerType}`);
+}
+
+function parsedSecret(value: string): unknown[] {
+  try { return [value, JSON.parse(value) as unknown]; }
+  catch { return [value]; }
+}
+
+async function stageMaka(
+  root: string,
+  home: string,
+  agent: AgentDefinition,
+): Promise<StagedAuthentication> {
+  if (agent.connectionSlug === undefined || agent.connectionSlug === '') {
+    throw new Error(`Maka agent ${agent.id} has no connectionSlug`);
+  }
+  const separator = agent.model.indexOf('/');
+  if (separator < 1 || separator === agent.model.length - 1) throw new Error(`Invalid Maka model: ${agent.model}`);
+  const expectedProvider = agent.model.slice(0, separator);
+  const expectedModel = agent.model.slice(separator + 1);
+  const configHome = process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config');
+  const hostWorkspace = join(configHome, 'Maka/workspaces/default');
+  const connectionPath = join(hostWorkspace, 'llm-connections.json');
+  const credentialPath = join(hostWorkspace, 'credentials.json');
+  const connectionFile = await readJson(connectionPath);
+  if (!Array.isArray(connectionFile.connections)) throw new Error('Maka llm-connections.json connections must be an array');
+  const connection = connectionFile.connections
+    .map((item, index) => object(item, `Maka connection ${index}`))
+    .find((item) => item.slug === agent.connectionSlug);
+  if (connection === undefined) throw new Error(`Maka connection ${agent.connectionSlug} is unavailable`);
+  if (connection.providerType !== expectedProvider) {
+    throw new Error(`Maka connection ${agent.connectionSlug} provider is ${String(connection.providerType)}, expected ${expectedProvider}`);
+  }
+  const enabledModelIds = connection.enabledModelIds;
+  let availableModels: string[];
+  if (enabledModelIds !== undefined) {
+    if (!Array.isArray(enabledModelIds) || !enabledModelIds.every((item) => typeof item === 'string')) {
+      throw new Error(`Maka connection ${agent.connectionSlug} enabledModelIds must be strings`);
+    }
+    availableModels = enabledModelIds;
+  } else if (Array.isArray(connection.models)) {
+    availableModels = connection.models.map((item, index) => {
+      const id = object(item, `Maka connection model ${index}`).id;
+      if (typeof id !== 'string') throw new Error(`Maka connection model ${index}.id must be a string`);
+      return id;
+    });
+  } else {
+    availableModels = typeof connection.defaultModel === 'string' ? [connection.defaultModel] : [];
+  }
+  if (!availableModels.includes(expectedModel)) {
+    throw new Error(`Maka connection ${agent.connectionSlug} does not enable model ${expectedModel}`);
+  }
+  const credentialFile = await readJson(credentialPath);
+  if (credentialFile.version !== 1) throw new Error(`Unsupported Maka credential schema version: ${String(credentialFile.version)}`);
+  const values = stringMap(credentialFile.values, 'Maka credentials.values');
+  const credentialKey = `${agent.connectionSlug}:${makaCredentialKind(expectedProvider)}`;
+  const credential = values[credentialKey];
+  if (credential === undefined || credential === '') throw new Error(`Maka credential ${credentialKey} is unavailable`);
+
+  const stagedWorkspace = join(home, '.config/Maka/workspaces/default');
+  await mkdir(stagedWorkspace, { recursive: true, mode: 0o700 });
+  await writeFile(join(stagedWorkspace, 'llm-connections.json'), `${JSON.stringify({
+    defaultSlug: agent.connectionSlug, connections: [connection],
+  }, null, 2)}\n`, { mode: 0o600 });
+  await writeFile(join(stagedWorkspace, 'credentials.json'), `${JSON.stringify({
+    version: 1, values: { [credentialKey]: credential },
+  }, null, 2)}\n`, { mode: 0o600 });
+
+  return {
+    root,
+    secretMaterial: parsedSecret(credential),
+    environment: {
+      XDG_CONFIG_HOME: '/home/node/.config',
+      MAKA_AGENT_ROOT: '/opt/maka-agent',
+      MAKA_WORKSPACE_ROOT: '/home/node/.config/Maka/workspaces/default',
+    },
+    description: {
+      kind: `maka:${expectedProvider}`,
+      source: '$XDG_CONFIG_HOME/Maka/workspaces/default',
+      stagedFiles: [
+        '.config/Maka/workspaces/default/llm-connections.json',
+        '.config/Maka/workspaces/default/credentials.json',
+      ],
+      refreshWriteback: 'provider-entry-merge',
+    },
+    install: (container) => install(root, container, '.config/Maka'),
+    writeBack: async (container) => {
+      const refreshedPath = join(root, 'refreshed.json');
+      await copyFromContainer(container, '/home/node/.config/Maka/workspaces/default/credentials.json', refreshedPath);
+      const refreshedFile = await readJson(refreshedPath);
+      if (refreshedFile.version !== 1) throw new Error('Refreshed Maka credential schema is not version 1');
+      const refreshed = stringMap(refreshedFile.values, 'refreshed Maka credentials.values')[credentialKey];
+      if (refreshed === undefined || refreshed === '') throw new Error(`Refreshed Maka auth omitted ${credentialKey}`);
+      if (refreshed === credential) return 'unchanged';
+      return withCredentialFileLock(credentialPath, async () => {
+        const current = await readJson(credentialPath);
+        if (current.version !== 1) throw new Error('Host Maka credential schema changed concurrently');
+        const currentValues = stringMap(current.values, 'host Maka credentials.values');
+        if (currentValues[credentialKey] !== credential) {
+          throw new Error(`Host Maka credential ${credentialKey} changed concurrently`);
+        }
+        await replaceJson(credentialPath, {
+          ...current, values: { ...currentValues, [credentialKey]: refreshed },
+        });
+        return 'updated' as const;
+      });
+    },
+    dispose: () => rm(root, { recursive: true, force: true }),
+  };
 }
 
 async function stageKimi(root: string, home: string): Promise<StagedAuthentication> {

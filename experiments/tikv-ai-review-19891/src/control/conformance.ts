@@ -16,13 +16,52 @@ export function isExactConformanceAnswer(answer: string, expected: string): bool
 }
 
 export interface ConformanceEvent {
+  readonly phase?: 'main' | 'postflight';
   readonly type?: string;
   readonly data?: {
     readonly kind?: string;
     readonly subagentCount?: number;
     readonly subagentId?: string;
     readonly subagents?: readonly { readonly id?: string; readonly status?: string }[];
+    readonly connectionSlug?: string;
+    readonly providerType?: string;
+    readonly modelId?: string;
+    readonly thinking?: string;
+    readonly mode?: string;
+    readonly sessionId?: string;
+    readonly status?: string;
+    readonly toolSurface?: {
+      readonly enabled?: readonly string[];
+      readonly removed?: readonly string[];
+    };
   } | undefined;
+}
+
+export function hasMakaConformanceEvidence(
+  events: readonly ConformanceEvent[],
+  expected: { readonly connectionSlug: string; readonly model: string; readonly thinking: string },
+): boolean {
+  const separator = expected.model.indexOf('/');
+  const providerType = expected.model.slice(0, separator);
+  const modelId = expected.model.slice(separator + 1);
+  const configured = events.filter((event) => event.type === 'state' && event.data?.kind === 'configured');
+  if (configured.length !== 2 || configured.some((event) =>
+    event.data?.connectionSlug !== expected.connectionSlug ||
+    event.data?.providerType !== providerType ||
+    event.data?.modelId !== modelId ||
+    event.data?.thinking !== expected.thinking ||
+    event.data?.mode !== 'normal'
+  )) return false;
+  const invocations = events.filter((event) => event.type === 'state' && event.data?.kind === 'invocation_result');
+  if (invocations.length !== 2 || invocations.some((event) => event.data?.status !== 'completed')) return false;
+  const sessionIds = new Set(invocations.flatMap((event) => event.data?.sessionId ? [event.data.sessionId] : []));
+  if (sessionIds.size !== 1) return false;
+  const forbidden = new Set(['Automation', 'FetchURL', 'Skill', 'SkillSearch', 'WebSearch']);
+  return invocations.every((event) => {
+    const enabled = event.data?.toolSurface?.enabled ?? [];
+    return ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'].every((name) => enabled.includes(name)) &&
+      enabled.every((name) => !forbidden.has(name) && !name.startsWith('mcp__'));
+  });
 }
 
 export function hasKimiSwarmEvidence(events: readonly ConformanceEvent[]): boolean {

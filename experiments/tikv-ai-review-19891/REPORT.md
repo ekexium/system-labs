@@ -10,7 +10,8 @@ This is the living, human-curated report for the experiment. Update it after a c
 - Primary range-review trials/Judges: 8/8 started cells, one trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Next decision: whether the remaining Swarm `high` cell or any targeted replication is worth running
+- Harness expansion in progress: Maka Agent Normal is implemented locally for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`; no Maka benchmark trial has started
+- Next gate: revision-specific fixed images, mock conformance on both images, then the four short real Maka conformance cells; benchmark selection comes only after that evidence
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
@@ -26,6 +27,14 @@ The primary commit-review pass rate was **1/11**. Codex with GPT-5.6 Sol at `max
 Several score-2 answers localized the relevant commit or `allow_write` mechanism but did not find stale sequence-number publication, sequence regression/lost update, or a stale-read/stale-snapshot consequence. A recurring distraction was the separate RangeLatch lifetime/use-after-free defect. More thinking or more agents did not monotonically improve the outcome in this single sample: Codex `max` passed while Codex `high` scored 0 and `ultra` scored 2; both Kimi Swarm trials scored 2 despite using many completed subagents.
 
 Because every completed configuration ran only once, these results measure the observed outcomes of controlled single trials, not per-configuration success probabilities. They do not support claims about run-to-run variance.
+
+## Maka Agent harness expansion (no benchmark result yet)
+
+On 2026-08-03, Maka Agent Normal support was implemented on feature branch `feat/maka-agent-harness`. The image input is the public Maka commit `6a4b4344319b35411a627e0b0b88f99f21c188f1` with root lock SHA-256 `39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2`; the host checkout, its untracked setup notes, and its 1.3 GB development `node_modules` are not Docker inputs.
+
+The cold Linux builder completed from the pinned source. It compiled the eight runtime workspaces, pruned 445 development packages, rebuilt `node-pty`, imported the exact CLI/runtime/model-metadata modules used by the adapter, and passed a real Linux PTY smoke. The resulting copied Maka tree is about 306 MB: about 238 MB production `node_modules` plus 63 MB packages. It is one shared content layer for the two case images, not two independent host checkouts. The temporary full builder image is about 3.81 GB because it also contains the benchmark's existing compiler-heavy `system-base`; Maka's own final builder layer is about 524 MB by Docker history.
+
+The local harness suite currently passes 49/49 tests. Covered behavior includes the exact model/thinking matrix, rejection of levels Maka would otherwise silently omit, native `SessionEvent` tool capture, terminal `InvocationResult` final freezing, same-session postflight resume, Normal-mode tool-surface restrictions, provider-specific network classification, and minimal one-entry credential staging. Real provider behavior, token usage, OAuth refresh/writeback, network capture, and both final case images are still pending conformance and must not yet be described as validated. Existing trial/Judge artifacts and result tables are unchanged.
 
 ## Frozen provenance
 

@@ -164,6 +164,37 @@ RUN corepack enable \
     && sha256sum /opt/kimi-sdk-runtime/package-lock.json > /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 \
     && find /opt/kimi-sdk/dist -type f -print0 | sort -z | xargs -0 sha256sum > /opt/kimi-sdk/DIST_SHA256SUMS
 
+FROM system-base AS maka-agent-builder
+ARG MAKA_AGENT_COMMIT=6a4b4344319b35411a627e0b0b88f99f21c188f1
+ARG MAKA_AGENT_PACKAGE_LOCK_SHA256=39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2
+RUN set -eux; \
+    mkdir -p /src/maka-agent; \
+    cd /src/maka-agent; \
+    git init; \
+    git remote add origin https://github.com/maka-agent/maka-agent.git; \
+    git fetch --depth=1 origin "${MAKA_AGENT_COMMIT}"; \
+    git checkout --detach FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "${MAKA_AGENT_COMMIT}"; \
+    echo "${MAKA_AGENT_PACKAGE_LOCK_SHA256}  package-lock.json" | sha256sum -c -; \
+    npm ci --ignore-scripts --audit=false --fund=false; \
+    npm --workspace @maka/core run build; \
+    npm --workspace @maka/storage run build; \
+    npm --workspace @maka/mcp run build; \
+    npm --workspace @maka/runtime run build; \
+    npm --workspace @maka/runtime-host run build; \
+    npm --workspace @maka/computer-use run build; \
+    npm --workspace @maka/headless run build; \
+    npm --workspace maka-agent run build; \
+    npm prune --omit=dev --ignore-scripts --audit=false --fund=false; \
+    npm rebuild node-pty --foreground-scripts; \
+    node -e "Promise.all([import('./packages/cli/dist/run-command.js'), import('./packages/cli/dist/runtime-bootstrap.js'), import('./packages/core/dist/model-thinking.js')])"; \
+    printf '%s\n' "${MAKA_AGENT_COMMIT}" > SOURCE_COMMIT; \
+    sha256sum package-lock.json > PACKAGE_LOCK_SHA256; \
+    find packages/core/dist packages/storage/dist packages/runtime/dist packages/cli/dist \
+      -type f -print0 | sort -z | xargs -0 sha256sum > DIST_SHA256SUMS; \
+    rm -rf .git apps docs; \
+    find . -name tsconfig.tsbuildinfo -delete
+
 FROM system-base AS benchmark-base
 
 COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
@@ -307,12 +338,16 @@ RUN printf '%s\n' \
 
 FROM commit-prewarm AS commit-review
 COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
+COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/benchmark-worker \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
-    && printf 'kimi-sdk\t0.15.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
+    && cp /opt/maka-agent/SOURCE_COMMIT /opt/benchmark-metadata/maka-agent-source-commit.txt \
+    && cp /opt/maka-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/maka-agent-package-lock.sha256 \
+    && cp /opt/maka-agent/DIST_SHA256SUMS /opt/benchmark-metadata/maka-agent-dist.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]
@@ -320,12 +355,16 @@ CMD ["bash"]
 
 FROM range-prewarm AS range-review
 COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
+COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/benchmark-worker \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
-    && printf 'kimi-sdk\t0.15.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
+    && cp /opt/maka-agent/SOURCE_COMMIT /opt/benchmark-metadata/maka-agent-source-commit.txt \
+    && cp /opt/maka-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/maka-agent-package-lock.sha256 \
+    && cp /opt/maka-agent/DIST_SHA256SUMS /opt/benchmark-metadata/maka-agent-dist.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]

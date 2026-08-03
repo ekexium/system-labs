@@ -31,3 +31,16 @@ test('Codex provider classification includes its observed OpenAI content endpoin
     'openai.com', 'chatgpt.com', 'oaiusercontent.com',
   ]);
 });
+
+test('Maka network classification follows the selected connection provider', () => {
+  const base = { adapter: 'maka', supportedThinking: ['high'] } as const;
+  assert.deepEqual(providerSuffixes({
+    ...base, id: 'maka-gpt-5.6-sol', model: 'openai-codex/gpt-5.6-sol', connectionSlug: 'codex-subscription',
+  }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
+  assert.deepEqual(providerSuffixes({
+    ...base, id: 'maka-deepseek-v4-flash', model: 'deepseek/deepseek-v4-flash', connectionSlug: 'deepseek',
+  }), ['deepseek.com']);
+  assert.deepEqual(providerSuffixes({
+    ...base, id: 'maka-kimi-k3', model: 'kimi-coding-plan/k3', connectionSlug: 'kimi-coding-plan',
+  }), ['kimi.com', 'moonshot.cn']);
+});

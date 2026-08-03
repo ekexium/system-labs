@@ -5,6 +5,7 @@ import { createRunId } from './control/artifact-store.js';
 import { AGENTS, AGENT_IDS, CASE_IDS, THINKING_LEVELS } from './control/benchmark.js';
 import {
   hasKimiSwarmEvidence,
+  hasMakaConformanceEvidence,
   isExactConformanceAnswer,
   type ConformanceEvent,
 } from './control/conformance.js';
@@ -44,6 +45,9 @@ async function main(): Promise<void> {
     toolEnd: events.some((event) => event.type === 'tool_end'),
     usage: events.some((event) => event.type === 'usage'),
     swarmLifecycle: agent.adapter !== 'kimi-swarm' || hasKimiSwarmEvidence(events),
+    makaConfiguration: agent.adapter !== 'maka' || hasMakaConformanceEvidence(events, {
+      connectionSlug: agent.connectionSlug ?? '', model: agent.model, thinking,
+    }),
     networkCaptureComplete: result.network.networkCaptureComplete,
     cleanTermination: true,
   };

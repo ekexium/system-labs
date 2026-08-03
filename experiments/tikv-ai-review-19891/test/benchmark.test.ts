@@ -14,14 +14,37 @@ import { projectPath } from '../src/control/paths.js';
 
 const COMMIT = '5a4166e29d2fae21cefe645d2bd7dcf1226c9d41';
 
-test('fixed agent matrix has five independent agents', () => {
+test('fixed agent matrix includes the three Maka normal-mode subjects', () => {
   assert.deepEqual(AGENT_IDS, [
     'codex-gpt-5.6-sol',
     'pi-gpt-5.6-sol',
     'pi-deepseek-v4-flash',
     'kimi-code-normal-k3',
     'kimi-code-swarm-k3',
+    'maka-gpt-5.6-sol',
+    'maka-deepseek-v4-flash',
+    'maka-kimi-k3',
   ]);
+});
+
+test('Maka subjects expose only provider/model thinking levels that are exact', async () => {
+  await assert.rejects(
+    resolveTrialSelection({
+      caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+      agentId: 'maka-gpt-5.6-sol', thinking: 'max',
+    }),
+    /no fallback is allowed/,
+  );
+  const deepseek = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'maka-deepseek-v4-flash', thinking: 'max',
+  });
+  assert.equal(deepseek.agent.connectionSlug, 'deepseek');
+  const kimi = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'maka-kimi-k3', thinking: 'max',
+  });
+  assert.equal(kimi.agent.model, 'kimi-coding-plan/k3');
 });
 
 test('commit-review selection loads the exact tracked prompt', async () => {

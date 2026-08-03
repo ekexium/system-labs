@@ -44,6 +44,27 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     model: 'kimi-code/k3',
     supportedThinking: ['high', 'max'],
   },
+  'maka-gpt-5.6-sol': {
+    id: 'maka-gpt-5.6-sol',
+    adapter: 'maka',
+    model: 'openai-codex/gpt-5.6-sol',
+    connectionSlug: 'codex-subscription',
+    supportedThinking: ['high'],
+  },
+  'maka-deepseek-v4-flash': {
+    id: 'maka-deepseek-v4-flash',
+    adapter: 'maka',
+    model: 'deepseek/deepseek-v4-flash',
+    connectionSlug: 'deepseek',
+    supportedThinking: ['high', 'max'],
+  },
+  'maka-kimi-k3': {
+    id: 'maka-kimi-k3',
+    adapter: 'maka',
+    model: 'kimi-coding-plan/k3',
+    connectionSlug: 'kimi-coding-plan',
+    supportedThinking: ['max'],
+  },
 };
 
 export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {

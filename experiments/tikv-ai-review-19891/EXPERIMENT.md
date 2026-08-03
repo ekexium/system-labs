@@ -2,7 +2,7 @@
 
 ## Status
 
-- Phase: design frozen; the run controller and adapters are implemented, the final dual-image/real-provider/Judge gate is complete, the 11-trial primary commit-review series and eight cells of the selected `range-stale-snapshot-v1` round have completed, and the selected Codex `ultra` follow-ups with `range-blind-v1` and `range-symptom-v1` each completed with score 0. Kimi Swarm `high` is the only selected primary-range cell still deferred.
+- Phase: the original design and completed results remain frozen; Maka Agent Normal integration is authorized and in implementation, but no Maka conformance call or benchmark trial has started. The final gate for the original agents is complete, the 11-trial primary commit-review series and eight cells of the selected `range-stale-snapshot-v1` round have completed, and the selected Codex `ultra` follow-ups with `range-blind-v1` and `range-symptom-v1` each completed with score 0. Kimi Swarm `high` is the only selected original primary-range cell still deferred.
 - This document is the human-readable tracking document and must be updated as decisions change.
 - The evolving curated results and next-stage recommendations are maintained in `REPORT.md`; raw artifacts remain append-only and are never replaced by the report.
 - The project lives at `experiments/tikv-ai-review-19891/` inside the existing `system-labs` Git repository. Every implementation change and run is versioned by the containing repository commit.
@@ -24,6 +24,8 @@ Completed and unit-tested without paid model calls:
 - Pi JSONL, Codex JSONL/resume, Kimi Node SDK, Kimi Swarm, and mock adapters;
 - mock worker/event/redaction unit conformance and a separate atomic conformance entry point;
 - full fresh-container Docker mock conformance, including prompt/tool/final/usage/postflight capture, sealed empty-network audit, artifact schema, clean workspace patch, and container removal.
+
+Authorized on 2026-08-03 and not yet conformance-approved: add Maka Agent Normal as three explicit model/provider subjects using tracked Maka source commit `6a4b4344319b35411a627e0b0b88f99f21c188f1` and root `package-lock.json` SHA-256 `39a19e2418149a4358865448ae07670b486c8bb24dc3bfda42763148dc7e83e2`. The integration must not start formal trials until its implementation tests, both fixed-image mock conformance runs, and all four configured real-provider conformance cells pass. Existing raw artifacts and historical result tables remain unchanged; any later Maka trial belongs to its new control revision and is not aggregated with earlier revisions without an explicit human comparison decision.
 
 Staged Pi + DeepSeek `high` conformance passed on 2026-08-02 after two pre-gate defects were found and corrected. The first attempt failed before adapter initialization because authentication installation recursively changed ownership across `/home/node` even though the trial deliberately drops `CAP_CHOWN`. The second reached DeepSeek, but an invalid tshark separator dropped destination fields and retained connections as unexpected `unknown:0`. The corrected run at test revision `bca0f9b4b114747e282e58e6fdc0bcd74ddbb0bd` validated exact model/thinking state, tool start/result, non-null usage, first-final freeze, same-session postflight, unchanged auth writeback, clean workspace and container removal, and zero credential-string matches across all artifact files. Its sealed main-task network audit contained the expected `api.deepseek.com` DNS query/answer, TCP connection, and TLS SNI records with no unexpected egress.
 
@@ -341,6 +343,7 @@ The Docker build may access the network to obtain pinned inputs. Trial container
 - Trial containers never receive the Docker socket and cannot read the control repository or answer key.
 - The worker image contains all agents; a run selects exactly one adapter and stages only that agent's required authentication/configuration from the host.
 - Preserve each agent's native system prompt and local-agent behavior. Standardize only the workspace, external-tool configuration, main-task network audit, and task user prompt. Pi disables discovered extensions/skills/templates/context files; Codex ignores user config, project exec rules, and project instructions; Kimi uses its global `[tools].disabled` policy to deny `WebSearch`, `FetchURL`, `Skill`, and `mcp__*` for every main or delegated agent without replacing native profiles or prompts.
+- Maka uses its ordinary non-interactive `maka run` path in Normal mode. The thin adapter observes the CLI runtime's native `SessionEvent` and terminal `InvocationResult`, retains the created session id, and resumes that exact session for postflight. Before the backend is created it removes `Skill`, `SkillSearch`, `Automation`, `WebSearch`, `FetchURL`, and any `mcp__*` tools from the exposed CLI tool array while requiring the native Bash/Read/Write/Edit/Glob/Grep baseline. It does not enable Graph/Swarm, personal settings, personal skills, or host session imports. No upstream Maka source modification is allowed.
 - Do not use Codex's specialized `review` command; all test subjects use their general agent entry point.
 - `npm run conformance` is a non-benchmark adapter/image gate, not a run scheduler or third benchmark primitive. It requires one of the two fixed case IDs, executes one tiny fixture in that case's fixed image, and emits the ordinary append-only artifact schema. This case selector exists only to prove both fixed images; it is not a generic case framework.
 
@@ -393,8 +396,15 @@ Initial test subjects:
 | `pi-deepseek-v4-flash` | Pi | `deepseek/deepseek-v4-flash` | `high`, `max` |
 | `kimi-code-normal-k3` | Kimi Code Normal | `kimi-code/k3` | `high`, `max` |
 | `kimi-code-swarm-k3` | Kimi Code Swarm | `kimi-code/k3` | `high`, `max` |
+| `maka-gpt-5.6-sol` | Maka Agent Normal | `openai-codex/gpt-5.6-sol` | `high` |
+| `maka-deepseek-v4-flash` | Maka Agent Normal | `deepseek/deepseek-v4-flash` | `high`, `max` |
+| `maka-kimi-k3` | Maka Agent Normal | `kimi-coding-plan/k3` | `max` |
 
 Pinned agent CLI versions for the initial image are Pi `0.83.0`, Codex CLI `0.146.0`, and Kimi Code `0.31.1`; Node is `24.15.0` and npm is `11.12.1`. Package locks and image metadata must record the exact installed artifacts.
+
+Maka Agent is built from the exact public Git commit and lock hash recorded above in a shared Docker builder layer. The final images record the source commit, lock hash, package versions, and built-file hashes. The build never copies the host `/data/code/maka-agent` tree or its `node_modules`; local untracked setup notes and login helpers are therefore not image inputs. A multi-stage build removes development dependencies before copying the Maka runtime into the two case images, and the resulting image/layer sizes are measured before acceptance.
+
+Maka's native model metadata exposes `high` but not `max`/`ultra` for the ChatGPT-subscription `gpt-5.6-sol` route, `high` and `max` for DeepSeek V4 Flash, and only `max` for Kimi Coding Plan `k3`. The configured host default `k3-256k` has no declared controllable thinking variant and is not a test subject. Maka defensively drops an unsupported level in its provider-option builder, so the benchmark adapter must preflight the exact provider/model/level tuple and fail closed before session creation; silent omission or mapping is forbidden. `xhigh` is native for Maka's GPT route but is outside the currently frozen benchmark thinking vocabulary and is not selected in this integration.
 
 Kimi Code `0.31.1` declares `kimi-code/k3` as the 1,048,576-token K3 model with native `support_efforts = ["low", "high", "max"]` and `default_effort = "high"`. Therefore both requested Kimi levels are catalog-supported without mapping; real provider acceptance is still exercised by the staged conformance call.
 
@@ -407,7 +417,7 @@ Rules:
 - Kimi Swarm uses the official Node SDK `session.swarm(prompt)`, which follows the same core path as `/swarm <task>`. The SDK package is `@moonshot-ai/kimi-code-sdk` `0.15.0`, built from Kimi Code's official `@moonshot-ai/kimi-code@0.31.1` Git tag at commit `6b56c11697771fe596099b38bafae539820309a4`, because the Node SDK package is not independently published to npm. Its source pnpm lock hash, separately tracked exact runtime npm lock, built-file hashes, source commit, and package version are retained in the image metadata.
 - Record Kimi swarm entry/exit, actual subagent count, subagent status/timing, and concurrency configuration.
 - All adapters must pass a conformance test before benchmark use: prompt delivery, tool events/results, final answer, usage, same-session postflight, and clean termination. The Kimi Swarm fixture additionally requires at least two distinct subagents and proves that every recorded subagent completed; this fixture constraint does not fix or constrain the subagent count in benchmark tasks. Both fixed case images must independently pass mock conformance, and the range-review image must pass at least one real-provider conformance before any range-review trial starts.
-- Conformance proceeds in cost order: first mock-agent tests for controller/Docker/artifacts/event normalization; then iterative real end-to-end testing only with Pi + DeepSeek V4 Flash; once the harness is stable, one short real conformance call for Codex, Pi + GPT, and Kimi Normal; finally Kimi Swarm and Codex Ultra.
+- Conformance proceeds in cost order. For the Maka expansion: run unit/injected-runtime tests and the pinned Linux source build first; then mock conformance on both rebuilt fixed images; then the four exact Maka provider/model/thinking cells, serialized by provider lane. Formal Maka trials remain blocked until all of those pass.
 - Conformance tasks are tiny benign fixtures and are not benchmark trials. Do not expose the #19891 answer while testing adapters.
 
 Confirmed execution policy, not enforced by the harness:
@@ -422,7 +432,7 @@ Confirmed execution policy, not enforced by the harness:
 - the selected intermediate-prompt follow-up ran only Codex + GPT-5.6 Sol `ultra` once with `range-symptom-v1` and completed with score 0; it remains separate from the primary range round;
 - after quota recovery, the deferred Kimi Swarm K3 `max` primary-range cell resumed from exact revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and completed with score 2; Kimi Swarm `high` remains deferred;
 - external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, and one Kimi trial concurrently; operations within each provider lane remain serialized;
-- the OpenAI-subscription lane contains Codex trials and every Judge, so Judges never overlap Codex trials; the DeepSeek lane contains Pi + DeepSeek trials; the Kimi lane contains both Kimi Normal and Kimi Swarm trials;
+- the OpenAI-subscription lane contains Codex, Maka + GPT, and every Judge, so none of those overlap; the DeepSeek lane contains Pi + DeepSeek and Maka + DeepSeek; the Kimi lane contains Kimi Normal, Kimi Swarm, and Maka + Kimi;
 - parallel cohorts and their overlapping run IDs must be recorded in the curated report, and resource/network artifacts remain per-container; reduce the host cap to two if resource saturation or infrastructure timeouts appear.
 
 ## Authentication
@@ -436,7 +446,7 @@ Use direct native provider authentication; do not implement a host-side model AP
 - Credentials are not baked into images or written to artifacts. Captured stdout/events are redacted against the injected secret values.
 - The selected agent and its shell may technically read its own staged credentials; this risk is explicitly accepted.
 - Credentials for other providers and unrelated host services are never injected.
-- Pi stages and merges back only the selected provider entry. Codex stages `~/.codex/auth.json`; Kimi stages only `~/.kimi-code/credentials/kimi-code.json` and `~/.kimi-code/device_id`. Codex and Kimi atomically replace their one native auth file only if the adapter refreshed it. Staging uses `docker cp`, never a live host mount; the wider host configuration is not exposed.
+- Pi stages and merges back only the selected provider entry. Codex stages `~/.codex/auth.json`; Kimi stages only `~/.kimi-code/credentials/kimi-code.json` and `~/.kimi-code/device_id`. Maka stages a new workspace containing only the selected connection object and its one `credentials.json` value; it does not stage settings, sessions, skills, or the other two providers. A refreshed Maka value is merged into the host file under Maka's atomic-mkdir credential lock with compare-and-set semantics; the lock is waited on and never stolen. Codex and Kimi atomically replace their one native auth file only if the adapter refreshed it. Staging uses `docker cp`, never a live host mount; the wider host configuration is not exposed.
 - Trial containers retain `--cap-drop ALL`; authentication installation must not add `CAP_CHOWN` or recursively modify the prebuilt home. After `docker cp`, only the selected staged authentication subtree is permission-normalized, as `node`, to directories `0700` and files `0600`.
 - Exact OAuth refresh/writeback behavior must pass conformance testing before the corresponding adapter is used.
 
@@ -458,6 +468,7 @@ Use each agent's machine-readable interface:
 - Pi: RPC/JSON events;
 - Codex: `codex exec --json`, with session resume for postflight;
 - Kimi Code: official Node SDK/event stream; Swarm via `session.swarm()`.
+- Maka Agent: ordinary `maka run` control flow with its native `SessionEvent` stream and terminal `InvocationResult`; resume the same persisted session for postflight.
 
 Codex completed `agent_message` items are not individually final: the CLI uses them for progress updates as well as the terminal response. For each invocation, retain the latest completed agent message and emit the frozen answer only at `turn.completed`; require both events and never freeze the first progress message.
 

@@ -29,6 +29,7 @@ const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly st
   codex: ['openai.com', 'chatgpt.com', 'oaiusercontent.com'],
   'kimi-normal': ['kimi.com', 'moonshot.cn'],
   'kimi-swarm': ['kimi.com', 'moonshot.cn'],
+  maka: [],
   mock: [],
 };
 
@@ -36,6 +37,12 @@ export function providerSuffixes(agent: AgentDefinition): readonly string[] {
   if (agent.adapter === 'pi') {
     if (agent.model.startsWith('deepseek/')) return ['deepseek.com'];
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com'];
+  }
+  if (agent.adapter === 'maka') {
+    if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];
+    if (agent.model.startsWith('deepseek/')) return ['deepseek.com'];
+    if (agent.model.startsWith('kimi-coding-plan/')) return ['kimi.com', 'moonshot.cn'];
+    throw new Error(`Unknown Maka provider for network classification: ${agent.model}`);
   }
   return EXPECTED_SUFFIXES[agent.adapter];
 }

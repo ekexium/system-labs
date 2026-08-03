@@ -21,6 +21,24 @@ const KIMI_AGENT: AgentDefinition = {
   supportedThinking: ['high', 'max'],
 };
 
+const MAKA_AGENT: AgentDefinition = {
+  id: 'maka-deepseek-v4-flash',
+  adapter: 'maka',
+  model: 'deepseek/deepseek-v4-flash',
+  connectionSlug: 'deepseek',
+  supportedThinking: ['high', 'max'],
+};
+
+const MAKA_GPT_AGENT: AgentDefinition = {
+  id: 'maka-gpt-5.6-sol', adapter: 'maka', model: 'openai-codex/gpt-5.6-sol',
+  connectionSlug: 'codex-subscription', supportedThinking: ['high'],
+};
+
+const MAKA_KIMI_AGENT: AgentDefinition = {
+  id: 'maka-kimi-k3', adapter: 'maka', model: 'kimi-coding-plan/k3',
+  connectionSlug: 'kimi-coding-plan', supportedThinking: ['max'],
+};
+
 test('authentication install uses canonical provider homes and scopes permissions as node', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-auth-test-'));
   const fakeHome = join(root, 'home');
@@ -29,23 +47,44 @@ test('authentication install uses canonical provider homes and scopes permission
   const originalHome = process.env.HOME;
   const originalPath = process.env.PATH;
   const originalLog = process.env.DOCKER_ARGS_LOG;
+  const originalXdgConfigHome = process.env.XDG_CONFIG_HOME;
+  const originalRefreshedFile = process.env.REFRESHED_FILE;
 
   try {
     await mkdir(join(fakeHome, '.pi/agent'), { recursive: true });
     await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
+    await mkdir(join(fakeHome, '.config/Maka/workspaces/default'), { recursive: true });
     await mkdir(fakeBin);
     await writeFile(join(fakeHome, '.pi/agent/auth.json'), '{"deepseek":{"key":"secret"}}\n');
     await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
+    await writeFile(join(fakeHome, '.config/Maka/workspaces/default/llm-connections.json'), JSON.stringify({
+      defaultSlug: 'unrelated',
+      connections: [
+        { slug: 'deepseek', providerType: 'deepseek', defaultModel: 'deepseek-v4-flash', title: 'DeepSeek' },
+        { slug: 'codex-subscription', providerType: 'openai-codex', defaultModel: 'gpt-5.6-sol' },
+        { slug: 'kimi-coding-plan', providerType: 'kimi-coding-plan', defaultModel: 'k3-256k', enabledModelIds: ['k3-256k', 'k3'] },
+        { slug: 'unrelated', providerType: 'openai', defaultModel: 'gpt-4o' },
+      ],
+    }));
+    await writeFile(join(fakeHome, '.config/Maka/workspaces/default/credentials.json'), JSON.stringify({
+      version: 1, values: {
+        'deepseek:apiKey': 'maka-secret',
+        'codex-subscription:oauthToken': '{"access":"oauth-secret"}',
+        'kimi-coding-plan:apiKey': 'kimi-maka-secret',
+        'unrelated:apiKey': 'must-not-stage',
+      },
+    }));
     const fakeDocker = join(fakeBin, 'docker');
     await writeFile(
       fakeDocker,
-      '#!/bin/sh\nprintf \'%s\\037\' "$@" >> "$DOCKER_ARGS_LOG"\nprintf \'\\n\' >> "$DOCKER_ARGS_LOG"\n',
+      '#!/bin/sh\nprintf \'%s\\037\' "$@" >> "$DOCKER_ARGS_LOG"\nprintf \'\\n\' >> "$DOCKER_ARGS_LOG"\ncase "$1:$2" in cp:trial-container:*) /bin/cp "$REFRESHED_FILE" "$3";; esac\n',
     );
     await chmod(fakeDocker, 0o700);
     process.env.HOME = fakeHome;
     process.env.PATH = `${fakeBin}:${originalPath ?? ''}`;
     process.env.DOCKER_ARGS_LOG = dockerLog;
+    process.env.XDG_CONFIG_HOME = join(fakeHome, '.config');
 
     const staged = await stageAuthentication(PI_AGENT);
     try {
@@ -62,12 +101,63 @@ test('authentication install uses canonical provider homes and scopes permission
     } finally {
       await stagedKimi.dispose();
     }
+    const stagedMaka = await stageAuthentication(MAKA_AGENT);
+    try {
+      const workspace = join(stagedMaka.root, 'home/node/.config/Maka/workspaces/default');
+      const stagedConnections = JSON.parse(await readFile(join(workspace, 'llm-connections.json'), 'utf8')) as {
+        defaultSlug: string; connections: Array<{ slug: string }>;
+      };
+      const stagedCredentials = JSON.parse(await readFile(join(workspace, 'credentials.json'), 'utf8')) as {
+        values: Record<string, string>;
+      };
+      assert.deepEqual(stagedConnections, {
+        defaultSlug: 'deepseek',
+        connections: [{ slug: 'deepseek', providerType: 'deepseek', defaultModel: 'deepseek-v4-flash', title: 'DeepSeek' }],
+      });
+      assert.deepEqual(stagedCredentials.values, { 'deepseek:apiKey': 'maka-secret' });
+      assert.deepEqual(stagedMaka.environment, {
+        XDG_CONFIG_HOME: '/home/node/.config',
+        MAKA_AGENT_ROOT: '/opt/maka-agent',
+        MAKA_WORKSPACE_ROOT: '/home/node/.config/Maka/workspaces/default',
+      });
+      await stagedMaka.install('trial-container');
+      const refreshedFile = join(root, 'maka-refreshed.json');
+      await writeFile(refreshedFile, JSON.stringify({
+        version: 1, values: { 'deepseek:apiKey': 'maka-secret-refreshed' },
+      }));
+      process.env.REFRESHED_FILE = refreshedFile;
+      const hostCredentialPath = join(fakeHome, '.config/Maka/workspaces/default/credentials.json');
+      const hostLock = `${hostCredentialPath}.lock`;
+      await mkdir(hostLock);
+      const releaseLock = setTimeout(() => { void rm(hostLock, { recursive: true, force: true }); }, 75);
+      assert.equal(await stagedMaka.writeBack('trial-container'), 'updated');
+      clearTimeout(releaseLock);
+      const merged = JSON.parse(await readFile(hostCredentialPath, 'utf8')) as { values: Record<string, string> };
+      assert.equal(merged.values['deepseek:apiKey'], 'maka-secret-refreshed');
+      assert.equal(merged.values['unrelated:apiKey'], 'must-not-stage');
+    } finally {
+      await stagedMaka.dispose();
+    }
+    for (const [agent, key] of [
+      [MAKA_GPT_AGENT, 'codex-subscription:oauthToken'],
+      [MAKA_KIMI_AGENT, 'kimi-coding-plan:apiKey'],
+    ] as const) {
+      const stagedProvider = await stageAuthentication(agent);
+      try {
+        const credentials = JSON.parse(await readFile(join(
+          stagedProvider.root, 'home/node/.config/Maka/workspaces/default/credentials.json',
+        ), 'utf8')) as { values: Record<string, string> };
+        assert.deepEqual(Object.keys(credentials.values), [key]);
+      } finally {
+        await stagedProvider.dispose();
+      }
+    }
 
     const calls = (await readFile(dockerLog, 'utf8'))
       .trim()
       .split('\n')
       .map((line) => line.split('\x1f').filter(Boolean));
-    assert.equal(calls.length, 6);
+    assert.equal(calls.length, 10);
     assert.equal(calls[0]?.[0], 'cp');
     assert.deepEqual(calls[1], [
       'exec', '--user', 'node', 'trial-container',
@@ -86,6 +176,17 @@ test('authentication install uses canonical provider homes and scopes permission
       'exec', '--user', 'node', 'trial-container',
       'find', '/home/node/.kimi-code', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
     ]);
+    assert.equal(calls[6]?.[0], 'cp');
+    assert.deepEqual(calls[7], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+    ]);
+    assert.deepEqual(calls[8], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+    ]);
+    assert.equal(calls[9]?.[0], 'cp');
+    assert.match(calls[9]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
   } finally {
     if (originalHome === undefined) delete process.env.HOME;
     else process.env.HOME = originalHome;
@@ -93,6 +194,10 @@ test('authentication install uses canonical provider homes and scopes permission
     else process.env.PATH = originalPath;
     if (originalLog === undefined) delete process.env.DOCKER_ARGS_LOG;
     else process.env.DOCKER_ARGS_LOG = originalLog;
+    if (originalXdgConfigHome === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = originalXdgConfigHome;
+    if (originalRefreshedFile === undefined) delete process.env.REFRESHED_FILE;
+    else process.env.REFRESHED_FILE = originalRefreshedFile;
     await rm(root, { recursive: true, force: true });
   }
 });

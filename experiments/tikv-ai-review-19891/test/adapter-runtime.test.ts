@@ -43,6 +43,23 @@ test('adapter normalization preserves tool starts and results', () => {
   assert.equal(normalizeRawEvent(end)[0]?.isError, false);
 });
 
+test('Maka normalization preserves native tool starts and results', () => {
+  const start = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:00Z', type: 'raw_event', phase: 'main', source: 'maka',
+    event: { type: 'tool_start', toolUseId: 'tool-1', toolName: 'Read', args: { path: 'src/lib.rs' } },
+  }));
+  const end = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:01Z', type: 'raw_event', phase: 'main', source: 'maka',
+    event: { type: 'tool_result', toolUseId: 'tool-1', isError: false, content: [] },
+  }));
+  assert.deepEqual(normalizeRawEvent(start)[0], {
+    timestamp: '2026-01-01T00:00:00Z', phase: 'main', source: 'maka',
+    type: 'tool_start', toolCallId: 'tool-1', toolName: 'Read', data: { path: 'src/lib.rs' },
+  });
+  assert.equal(normalizeRawEvent(end)[0]?.type, 'tool_end');
+  assert.equal(normalizeRawEvent(end)[0]?.isError, false);
+});
+
 test('mock worker delivers prompts, tool events, usage, postflight, and clean termination', async () => {
   const child = spawn(process.execPath, [projectPath('src/worker/worker.mjs')], {
     env: { ...process.env, BENCH_WORKER_CONFIG: JSON.stringify({ adapter: 'mock', model: 'mock/local', thinking: 'high' }) },

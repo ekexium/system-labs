@@ -223,7 +223,7 @@ async function runInvocation(input: InvocationInput): Promise<InvocationResult> 
     await startContainer(container);
     await auth.install(container);
     const metadata = await runCommand('docker', ['exec', container, 'sh', '-c',
-      "cat /opt/benchmark-metadata/tool-versions.tsv; printf '\\nkimi-sdk-source-commit\\t'; cat /opt/benchmark-metadata/kimi-sdk-source-commit.txt; printf 'kimi-sdk-pnpm-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256; printf 'kimi-sdk-runtime-package-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256"]);
+      "cat /opt/benchmark-metadata/tool-versions.tsv; printf '\\nkimi-sdk-source-commit\\t'; cat /opt/benchmark-metadata/kimi-sdk-source-commit.txt; printf 'kimi-sdk-pnpm-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256; printf 'kimi-sdk-runtime-package-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256; printf 'maka-agent-source-commit\\t'; cat /opt/benchmark-metadata/maka-agent-source-commit.txt; printf 'maka-agent-package-lock\\t'; cat /opt/benchmark-metadata/maka-agent-package-lock.sha256; printf 'maka-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/maka-agent-dist.sha256 | cut -d' ' -f1"]);
     await artifact.writeTextExclusive('image-tool-versions.txt', metadata.stdout);
     const pid = await containerPid(container);
     network = new NetworkCapture(container, input.agent, `${artifact.directory}/network.ndjson`);
@@ -235,7 +235,10 @@ async function runInvocation(input: InvocationInput): Promise<InvocationResult> 
     await watchdog.start();
     await network.start();
     worker = await WorkerClient.create({
-      container, config: { adapter: input.agent.adapter, model: input.agent.model, thinking: input.thinking },
+      container, config: {
+        adapter: input.agent.adapter, model: input.agent.model, thinking: input.thinking,
+        ...(input.agent.connectionSlug === undefined ? {} : { connectionSlug: input.agent.connectionSlug }),
+      },
       environment: auth.environment, artifactDirectory: artifact.directory, redactor,
       onActivity: (kind) => watchdog?.activity(kind),
       onMainFinal: async () => { if (networkSummary === undefined) networkSummary = await network?.stop(); },

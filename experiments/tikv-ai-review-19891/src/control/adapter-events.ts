@@ -93,6 +93,17 @@ export function normalizeRawEvent(envelope: WorkerEnvelope): NormalizedEvent[] {
     return [{ ...common, type: `kimi.${type}`, data: event }];
   }
 
+  if (envelope.source === 'maka') {
+    const type = stringField(event.type) ?? 'unknown';
+    if (type === 'tool_start') {
+      return [{ ...common, type: 'tool_start', toolCallId: stringField(event.toolUseId), toolName: stringField(event.toolName), data: event.args }];
+    }
+    if (type === 'tool_result') {
+      return [{ ...common, type: 'tool_end', toolCallId: stringField(event.toolUseId), isError: event.isError === true, data: event.content }];
+    }
+    return [{ ...common, type: `maka.${type}`, data: event }];
+  }
+
   if (envelope.source === 'mock') {
     return [{ ...common, type: stringField(event.type) ?? 'mock.unknown', data: event }];
   }

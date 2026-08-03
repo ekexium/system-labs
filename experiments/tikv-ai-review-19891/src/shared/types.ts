@@ -11,16 +11,20 @@ export type AgentId =
   | 'pi-gpt-5.6-sol'
   | 'pi-deepseek-v4-flash'
   | 'kimi-code-normal-k3'
-  | 'kimi-code-swarm-k3';
+  | 'kimi-code-swarm-k3'
+  | 'maka-gpt-5.6-sol'
+  | 'maka-deepseek-v4-flash'
+  | 'maka-kimi-k3';
 
 export type ThinkingLevel = 'high' | 'max' | 'ultra';
 
-export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'mock';
+export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'maka' | 'mock';
 
 export interface AgentDefinition {
   readonly id: AgentId | 'mock-agent';
   readonly adapter: AdapterKind;
   readonly model: string;
+  readonly connectionSlug?: string;
   readonly supportedThinking: readonly ThinkingLevel[];
 }
 
