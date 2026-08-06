@@ -30,6 +30,7 @@ const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly st
   'kimi-normal': ['kimi.com', 'moonshot.cn'],
   'kimi-swarm': ['kimi.com', 'moonshot.cn'],
   maka: [],
+  prime: [],
   mock: [],
 };
 
@@ -43,6 +44,10 @@ export function providerSuffixes(agent: AgentDefinition): readonly string[] {
     if (agent.model.startsWith('deepseek/')) return ['deepseek.com'];
     if (agent.model.startsWith('kimi-coding-plan/')) return ['kimi.com', 'moonshot.cn'];
     throw new Error(`Unknown Maka provider for network classification: ${agent.model}`);
+  }
+  if (agent.adapter === 'prime') {
+    if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];
+    throw new Error(`Unknown Prime provider for network classification: ${agent.model}`);
   }
   return EXPECTED_SUFFIXES[agent.adapter];
 }

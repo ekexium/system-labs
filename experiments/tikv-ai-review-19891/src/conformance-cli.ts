@@ -6,6 +6,7 @@ import { AGENTS, AGENT_IDS, CASE_IDS, THINKING_LEVELS } from './control/benchmar
 import {
   hasKimiSwarmEvidence,
   hasMakaConformanceEvidence,
+  hasPrimeConformanceEvidence,
   isExactConformanceAnswer,
   type ConformanceEvent,
 } from './control/conformance.js';
@@ -47,6 +48,9 @@ async function main(): Promise<void> {
     swarmLifecycle: agent.adapter !== 'kimi-swarm' || hasKimiSwarmEvidence(events),
     makaConfiguration: agent.adapter !== 'maka' || hasMakaConformanceEvidence(events, {
       connectionSlug: agent.connectionSlug ?? '', model: agent.model, thinking,
+    }),
+    primeConfiguration: agent.adapter !== 'prime' || hasPrimeConformanceEvidence(events, {
+      model: agent.model, thinking,
     }),
     networkCaptureComplete: result.network.networkCaptureComplete,
     cleanTermination: true,

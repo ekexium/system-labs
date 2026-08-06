@@ -196,6 +196,47 @@ RUN set -eux; \
     rm -rf .git apps docs; \
     find . -name tsconfig.tsbuildinfo -delete
 
+FROM system-base AS prime-agent-builder
+ARG PRIME_AGENT_COMMIT=be9e2fa0714e7cd1c6bd9bdb1b554d2cc6550387
+ARG PRIME_AGENT_PACKAGE_LOCK_SHA256=b2ac9fb79434f082d4a4e84fb4671cdd7e1357c7cd0687e987fddcaff1dd9d6e
+ARG PRIME_AGENT_PYTHON_LOCK_SHA256=cf0cce371573f3c33afd91e385252e2e3de925554a408563e6f14f4f63530b11
+COPY docker/prime-agent-python-requirements.txt /opt/prime-agent-python-requirements.txt
+RUN set -eux; \
+    echo "${PRIME_AGENT_PYTHON_LOCK_SHA256}  /opt/prime-agent-python-requirements.txt" | sha256sum -c -; \
+    mkdir -p /src/prime-agent; \
+    cd /src/prime-agent; \
+    git init; \
+    git remote add origin https://github.com/PrimeIntellect-ai/prime-agent.git; \
+    git fetch --depth=1 origin "${PRIME_AGENT_COMMIT}"; \
+    git checkout --detach FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "${PRIME_AGENT_COMMIT}"; \
+    echo "${PRIME_AGENT_PACKAGE_LOCK_SHA256}  package-lock.json" | sha256sum -c -; \
+    npm ci --ignore-scripts --audit=false --fund=false; \
+    npm --workspace @earendil-works/pi-tui run build; \
+    npm --workspace @earendil-works/pi-ai exec -- tsgo -p tsconfig.build.json; \
+    npm --workspace @earendil-works/pi-agent-core run build; \
+    npm --workspace @earendil-works/pi-coding-agent run build; \
+    npm prune --omit=dev --ignore-scripts --audit=false --fund=false --package-lock=false; \
+    npm rebuild zeromq --foreground-scripts; \
+    node packages/coding-agent/dist/bundle/cli.js --version; \
+    echo "${PRIME_AGENT_PACKAGE_LOCK_SHA256}  package-lock.json" | sha256sum -c -; \
+    python3 -m venv /opt/prime-kernel; \
+    /opt/prime-kernel/bin/pip install --require-hashes -r /opt/prime-agent-python-requirements.txt; \
+    /opt/prime-kernel/bin/pip install --no-deps --no-build-isolation ./prime-agent-runtime; \
+    for skill in agent-message agent-observe attach-image compact edit goal refine rlm-heartbeat; do \
+      /opt/prime-kernel/bin/pip install --no-deps --no-build-isolation "./packages/coding-agent/skills/${skill}"; \
+    done; \
+    PRIME_AGENT_KERNEL_PYTHON=/opt/prime-kernel/bin/python \
+      node packages/coding-agent/dist/bundle/cli.js --version; \
+    /opt/prime-kernel/bin/python -c "import ipykernel, rlm, agent_message, agent_observe, attach_image, compact, edit, goal, refine, rlm_heartbeat"; \
+    printf '%s\n' "${PRIME_AGENT_COMMIT}" > SOURCE_COMMIT; \
+    sha256sum package-lock.json > PACKAGE_LOCK_SHA256; \
+    sha256sum /opt/prime-agent-python-requirements.txt > PYTHON_LOCK_SHA256; \
+    /opt/prime-kernel/bin/pip freeze --all > PYTHON_FREEZE; \
+    find packages/coding-agent/dist -type f -print0 | sort -z | xargs -0 sha256sum > DIST_SHA256SUMS; \
+    rm -rf .git apps docs; \
+    find . -name tsconfig.tsbuildinfo -delete
+
 FROM system-base AS benchmark-base
 
 COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
@@ -340,15 +381,23 @@ RUN printf '%s\n' \
 FROM commit-prewarm AS commit-review
 COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
 COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
+COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
+COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/benchmark-worker \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
     && cp /opt/maka-agent/SOURCE_COMMIT /opt/benchmark-metadata/maka-agent-source-commit.txt \
     && cp /opt/maka-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/maka-agent-package-lock.sha256 \
     && cp /opt/maka-agent/DIST_SHA256SUMS /opt/benchmark-metadata/maka-agent-dist.sha256 \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
+    && cp /opt/prime-agent/SOURCE_COMMIT /opt/benchmark-metadata/prime-agent-source-commit.txt \
+    && cp /opt/prime-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-package-lock.sha256 \
+    && cp /opt/prime-agent/DIST_SHA256SUMS /opt/benchmark-metadata/prime-agent-dist.sha256 \
+    && cp /opt/prime-agent/PYTHON_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-python-lock.sha256 \
+    && cp /opt/prime-agent/PYTHON_FREEZE /opt/benchmark-metadata/prime-agent-python-freeze.txt \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]
@@ -357,15 +406,23 @@ CMD ["bash"]
 FROM range-prewarm AS range-review
 COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
 COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
+COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
+COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/benchmark-worker \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
     && cp /opt/maka-agent/SOURCE_COMMIT /opt/benchmark-metadata/maka-agent-source-commit.txt \
     && cp /opt/maka-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/maka-agent-package-lock.sha256 \
     && cp /opt/maka-agent/DIST_SHA256SUMS /opt/benchmark-metadata/maka-agent-dist.sha256 \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\n' >> /opt/benchmark-metadata/tool-versions.tsv
+    && cp /opt/prime-agent/SOURCE_COMMIT /opt/benchmark-metadata/prime-agent-source-commit.txt \
+    && cp /opt/prime-agent/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-package-lock.sha256 \
+    && cp /opt/prime-agent/DIST_SHA256SUMS /opt/benchmark-metadata/prime-agent-dist.sha256 \
+    && cp /opt/prime-agent/PYTHON_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-python-lock.sha256 \
+    && cp /opt/prime-agent/PYTHON_FREEZE /opt/benchmark-metadata/prime-agent-python-freeze.txt \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
 ENTRYPOINT ["/usr/bin/tini", "--"]

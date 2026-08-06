@@ -1,0 +1,20 @@
+# Prime Agent v0.7.0 kernel bootstrap requirements and the selected bundled
+# Python-skill build backend. This input is resolved for CPython 3.11 on
+# linux/amd64 into prime-agent-python-requirements.txt with hashes.
+beautifulsoup4
+dill
+hatchling
+httpx
+ipykernel
+lxml
+nest-asyncio
+numpy
+pandas
+pillow>=10.0.0
+pydantic
+python-dotenv
+pyyaml
+requests
+scipy
+tomli
+tyro

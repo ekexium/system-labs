@@ -14,7 +14,7 @@ import { projectPath } from '../src/control/paths.js';
 
 const COMMIT = '5a4166e29d2fae21cefe645d2bd7dcf1226c9d41';
 
-test('fixed agent matrix includes the three Maka normal-mode subjects', () => {
+test('fixed agent matrix includes Maka normal-mode and the selected Prime subject', () => {
   assert.deepEqual(AGENT_IDS, [
     'codex-gpt-5.6-sol',
     'pi-gpt-5.6-sol',
@@ -24,7 +24,24 @@ test('fixed agent matrix includes the three Maka normal-mode subjects', () => {
     'maka-gpt-5.6-sol',
     'maka-deepseek-v4-flash',
     'maka-kimi-k3',
+    'prime-gpt-5.6-sol',
   ]);
+});
+
+test('Prime exposes exactly GPT-5.6 Sol high without thinking fallback', async () => {
+  const prime = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'prime-gpt-5.6-sol', thinking: 'high',
+  });
+  assert.equal(prime.agent.adapter, 'prime');
+  assert.equal(prime.agent.model, 'openai-codex/gpt-5.6-sol');
+  await assert.rejects(
+    resolveTrialSelection({
+      caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+      agentId: 'prime-gpt-5.6-sol', thinking: 'max',
+    }),
+    /no fallback is allowed/,
+  );
 });
 
 test('Maka subjects expose only provider/model thinking levels that are exact', async () => {

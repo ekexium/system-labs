@@ -65,6 +65,12 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     connectionSlug: 'kimi-coding-plan',
     supportedThinking: ['max'],
   },
+  'prime-gpt-5.6-sol': {
+    id: 'prime-gpt-5.6-sol',
+    adapter: 'prime',
+    model: 'openai-codex/gpt-5.6-sol',
+    supportedThinking: ['high'],
+  },
 };
 
 export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {

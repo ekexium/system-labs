@@ -57,6 +57,42 @@ test("Maka source, root lock, build outputs, and both final images are immutable
   assert.equal(dockerfile.match(/maka-agent-dist\.sha256/g)?.length, 2);
 });
 
+test("Prime source, Node and Python locks, runtime outputs, and both final images are immutable inputs", async () => {
+  const [dockerfile, requirements, versions] = await Promise.all([
+    text("Dockerfile"),
+    text("docker/prime-agent-python-requirements.txt"),
+    text("docker/tool-versions.env"),
+  ]);
+  const pythonDigest = createHash("sha256").update(requirements).digest("hex");
+  assert.match(dockerfile, /PRIME_AGENT_COMMIT=be9e2fa0714e7cd1c6bd9bdb1b554d2cc6550387/);
+  assert.match(dockerfile, /PRIME_AGENT_PACKAGE_LOCK_SHA256=b2ac9fb79434f082d4a4e84fb4671cdd7e1357c7cd0687e987fddcaff1dd9d6e/);
+  assert.match(dockerfile, new RegExp(`PRIME_AGENT_PYTHON_LOCK_SHA256=${pythonDigest}`));
+  assert.match(versions, new RegExp(`^PRIME_AGENT_PYTHON_LOCK_SHA256=${pythonDigest}$`, "m"));
+  assert.match(dockerfile, /git remote add origin https:\/\/github\.com\/PrimeIntellect-ai\/prime-agent\.git/);
+  assert.equal(
+    dockerfile.match(/echo "\$\{PRIME_AGENT_PACKAGE_LOCK_SHA256\}  package-lock\.json" \| sha256sum -c -/g)?.length,
+    2,
+  );
+  assert.match(dockerfile, /pip install --require-hashes -r \/opt\/prime-agent-python-requirements\.txt/);
+  assert.match(dockerfile, /npm rebuild zeromq --foreground-scripts/);
+  const primeStage = dockerfile.slice(
+    dockerfile.indexOf('FROM system-base AS prime-agent-builder'),
+    dockerfile.indexOf('FROM system-base AS benchmark-base'),
+  );
+  assert.doesNotMatch(primeStage, /npm run build;/);
+  assert.doesNotMatch(primeStage, /generate-models/);
+  assert.match(primeStage, /npm --workspace @earendil-works\/pi-ai exec -- tsgo -p tsconfig\.build\.json/);
+  assert.equal(dockerfile.match(/COPY --from=prime-agent-builder \/src\/prime-agent \/opt\/prime-agent/g)?.length, 2);
+  assert.equal(dockerfile.match(/COPY --from=prime-agent-builder \/opt\/prime-kernel \/opt\/prime-kernel/g)?.length, 2);
+  assert.equal(dockerfile.match(/prime-agent-source-commit\.txt/g)?.length, 2);
+  assert.equal(dockerfile.match(/prime-agent-package-lock\.sha256/g)?.length, 2);
+  assert.equal(dockerfile.match(/prime-agent-dist\.sha256/g)?.length, 2);
+  assert.equal(dockerfile.match(/prime-agent-python-lock\.sha256/g)?.length, 2);
+  assert.doesNotMatch(dockerfile, /curl .*uv\/install\.sh/);
+  assert.match(requirements, /^ipykernel==/m);
+  assert.match(requirements, /--hash=sha256:/);
+});
+
 test("final images default all package managers to offline operation", async () => {
   const dockerfile = await text("Dockerfile");
 

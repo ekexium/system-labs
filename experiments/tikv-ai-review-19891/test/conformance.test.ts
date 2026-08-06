@@ -4,9 +4,11 @@ import test from 'node:test';
 import {
   CONFORMANCE_MAIN_PROMPT,
   CONFORMANCE_POSTFLIGHT_PROMPT,
+  CONFORMANCE_PRIME_RLM_PROMPT,
   CONFORMANCE_SWARM_PROMPT,
   hasKimiSwarmEvidence,
   hasMakaConformanceEvidence,
+  hasPrimeConformanceEvidence,
   isExactConformanceAnswer,
 } from '../src/control/conformance.js';
 
@@ -37,6 +39,39 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
   assert.match(CONFORMANCE_POSTFLIGHT_PROMPT, /Do not use tools/);
   assert.match(CONFORMANCE_POSTFLIGHT_PROMPT, /no explanation/);
   assert.match(CONFORMANCE_SWARM_PROMPT, /start two read-only subagents in parallel/);
+  assert.match(CONFORMANCE_PRIME_RLM_PROMPT, /exactly two read-only child agents in parallel/);
+});
+
+test('Prime conformance requires exact configuration, resumed session, and two done children', () => {
+  const configured = (phase: 'main' | 'postflight') => ({
+    phase, type: 'state', data: {
+      kind: 'configured', provider: 'openai-codex', model: 'gpt-5.6-sol', thinking: 'high',
+      mode: 'rlm', sessionId: 'session-1', toolSurface: { enabled: ['ipython'] },
+      skillSurface: { enabled: ['agent-message', 'agent-observe', 'attach-image', 'compact', 'edit', 'goal', 'refine', 'rlm-heartbeat', 'skill-creator'] },
+    },
+  });
+  const fixture = [
+    configured('main'),
+    { phase: 'main' as const, type: 'state', data: {
+      kind: 'rlm_summary', subagentCount: 2,
+      subagents: [
+        { id: 'child-a', status: 'done', repliedSinceTask: true },
+        { id: 'child-b', status: 'done', repliedSinceTask: true },
+      ],
+    } },
+    configured('postflight'),
+  ];
+  const expected = { model: 'openai-codex/gpt-5.6-sol', thinking: 'high' };
+  assert.equal(hasPrimeConformanceEvidence(fixture, expected), true);
+  assert.equal(hasPrimeConformanceEvidence(fixture.map((event) => event.phase === 'postflight'
+    ? { ...event, data: { ...event.data, sessionId: 'session-2' } }
+    : event), expected), false);
+  assert.equal(hasPrimeConformanceEvidence(fixture.map((event) => event.data.kind === 'rlm_summary'
+      ? { ...event, data: { ...event.data, subagents: [
+        { id: 'child-a', status: 'done', repliedSinceTask: true },
+        { id: 'child-b', status: 'error', repliedSinceTask: true },
+      ] } }
+    : event), expected), false);
 });
 
 test('Swarm conformance requires at least two distinct completed subagents', () => {

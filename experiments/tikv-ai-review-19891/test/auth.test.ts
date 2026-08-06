@@ -39,6 +39,11 @@ const MAKA_KIMI_AGENT: AgentDefinition = {
   connectionSlug: 'kimi-coding-plan', supportedThinking: ['max'],
 };
 
+const PRIME_AGENT: AgentDefinition = {
+  id: 'prime-gpt-5.6-sol', adapter: 'prime', model: 'openai-codex/gpt-5.6-sol',
+  supportedThinking: ['high'],
+};
+
 test('authentication install uses canonical provider homes and scopes permissions as node', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-auth-test-'));
   const fakeHome = join(root, 'home');
@@ -55,7 +60,10 @@ test('authentication install uses canonical provider homes and scopes permission
     await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
     await mkdir(join(fakeHome, '.config/Maka/workspaces/default'), { recursive: true });
     await mkdir(fakeBin);
-    await writeFile(join(fakeHome, '.pi/agent/auth.json'), '{"deepseek":{"key":"secret"}}\n');
+    await writeFile(join(fakeHome, '.pi/agent/auth.json'), JSON.stringify({
+      deepseek: { key: 'secret' },
+      'openai-codex': { type: 'oauth', access: 'prime-access', refresh: 'prime-refresh' },
+    }));
     await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     await writeFile(join(fakeHome, '.config/Maka/workspaces/default/llm-connections.json'), JSON.stringify({
@@ -100,6 +108,35 @@ test('authentication install uses canonical provider homes and scopes permission
       await stagedKimi.install('trial-container');
     } finally {
       await stagedKimi.dispose();
+    }
+    const stagedPrime = await stageAuthentication(PRIME_AGENT);
+    try {
+      const primeAuthPath = join(stagedPrime.root, 'home/node/.prime/agent/auth.json');
+      const primeAuth = JSON.parse(await readFile(primeAuthPath, 'utf8')) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(primeAuth), ['openai-codex']);
+      assert.equal(JSON.stringify(primeAuth).includes('deepseek'), false);
+      assert.deepEqual(stagedPrime.environment, {
+        PRIME_AGENT_CODING_AGENT_DIR: '/home/node/.prime/agent',
+        PRIME_AGENT_SESSION_DIR: '/home/node/.prime/agent/sessions',
+        PRIME_AGENT_KERNEL_PYTHON: '/opt/prime-kernel/bin/python',
+        PRIME_AGENT_BUILD_ID: 'v0.7.0',
+        PI_OFFLINE: '1',
+        PI_SKIP_VERSION_CHECK: '1',
+      });
+      await stagedPrime.install('trial-container');
+      const refreshedFile = join(root, 'prime-refreshed.json');
+      await writeFile(refreshedFile, JSON.stringify({
+        'openai-codex': { type: 'oauth', access: 'prime-access-new', refresh: 'prime-refresh-new' },
+      }));
+      process.env.REFRESHED_FILE = refreshedFile;
+      assert.equal(await stagedPrime.writeBack('trial-container'), 'updated');
+      const merged = JSON.parse(await readFile(join(fakeHome, '.pi/agent/auth.json'), 'utf8')) as Record<string, unknown>;
+      assert.deepEqual(merged.deepseek, { key: 'secret' });
+      assert.deepEqual(merged['openai-codex'], {
+        type: 'oauth', access: 'prime-access-new', refresh: 'prime-refresh-new',
+      });
+    } finally {
+      await stagedPrime.dispose();
     }
     const stagedMaka = await stageAuthentication(MAKA_AGENT);
     try {
@@ -157,7 +194,7 @@ test('authentication install uses canonical provider homes and scopes permission
       .trim()
       .split('\n')
       .map((line) => line.split('\x1f').filter(Boolean));
-    assert.equal(calls.length, 10);
+    assert.equal(calls.length, 14);
     assert.equal(calls[0]?.[0], 'cp');
     assert.deepEqual(calls[1], [
       'exec', '--user', 'node', 'trial-container',
@@ -179,14 +216,25 @@ test('authentication install uses canonical provider homes and scopes permission
     assert.equal(calls[6]?.[0], 'cp');
     assert.deepEqual(calls[7], [
       'exec', '--user', 'node', 'trial-container',
-      'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+      'find', '/home/node/.prime', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
     ]);
     assert.deepEqual(calls[8], [
       'exec', '--user', 'node', 'trial-container',
-      'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+      'find', '/home/node/.prime', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
     ]);
     assert.equal(calls[9]?.[0], 'cp');
-    assert.match(calls[9]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
+    assert.match(calls[9]?.[1] ?? '', /^trial-container:\/home\/node\/\.prime\//);
+    assert.equal(calls[10]?.[0], 'cp');
+    assert.deepEqual(calls[11], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+    ]);
+    assert.deepEqual(calls[12], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+    ]);
+    assert.equal(calls[13]?.[0], 'cp');
+    assert.match(calls[13]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
   } finally {
     if (originalHome === undefined) delete process.env.HOME;
     else process.env.HOME = originalHome;

@@ -11,6 +11,11 @@ export const CONFORMANCE_SWARM_PROMPT = `Use Swarm delegation for this task. You
 After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
 CONFORMANCE_MAIN_OK`;
 
+export const CONFORMANCE_PRIME_RLM_PROMPT = `Use Prime Agent's native RLM delegation for this task. Start exactly two read-only child agents in parallel: one must inspect the current Git commit hash, and the other must inspect the current Git commit subject. Tell both children to send their findings back to the parent with the native agent messaging capability. Wait for both replies and synthesize only after both children are terminal; do not perform both inspections only in the parent.
+
+After both child agents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
+CONFORMANCE_MAIN_OK`;
+
 export function isExactConformanceAnswer(answer: string, expected: string): boolean {
   return answer.trim() === expected;
 }
@@ -22,9 +27,11 @@ export interface ConformanceEvent {
     readonly kind?: string;
     readonly subagentCount?: number;
     readonly subagentId?: string;
-    readonly subagents?: readonly { readonly id?: string; readonly status?: string }[];
+    readonly subagents?: readonly { readonly id?: string; readonly status?: string; readonly repliedSinceTask?: boolean }[];
     readonly connectionSlug?: string;
     readonly providerType?: string;
+    readonly provider?: string;
+    readonly model?: string;
     readonly modelId?: string;
     readonly thinking?: string;
     readonly mode?: string;
@@ -34,7 +41,34 @@ export interface ConformanceEvent {
       readonly enabled?: readonly string[];
       readonly removed?: readonly string[];
     };
+    readonly skillSurface?: { readonly enabled?: readonly string[] };
   } | undefined;
+}
+
+export function hasPrimeConformanceEvidence(
+  events: readonly ConformanceEvent[],
+  expected: { readonly model: string; readonly thinking: string },
+): boolean {
+  const separator = expected.model.indexOf('/');
+  const provider = expected.model.slice(0, separator);
+  const model = expected.model.slice(separator + 1);
+  const configured = events.filter((event) => event.type === 'state' && event.data?.kind === 'configured');
+  if (configured.length !== 2 || configured.some((event) =>
+    event.data?.provider !== provider ||
+    event.data?.model !== model ||
+    event.data?.thinking !== expected.thinking ||
+    event.data?.mode !== 'rlm' ||
+    event.data?.toolSurface?.enabled?.length !== 1 ||
+    event.data.toolSurface.enabled[0] !== 'ipython' ||
+    event.data?.skillSurface?.enabled?.join(',') !== 'agent-message,agent-observe,attach-image,compact,edit,goal,refine,rlm-heartbeat,skill-creator'
+  )) return false;
+  const sessionIds = new Set(configured.flatMap((event) => event.data?.sessionId ? [event.data.sessionId] : []));
+  if (sessionIds.size !== 1) return false;
+  const summary = events.find((event) => event.type === 'state' && event.data?.kind === 'rlm_summary' && event.phase === 'main');
+  const subagents = summary?.data?.subagents ?? [];
+  const ids = subagents.flatMap((subagent) => subagent.id === undefined ? [] : [subagent.id]);
+  return (summary?.data?.subagentCount ?? 0) === 2 && new Set(ids).size === 2 &&
+    subagents.every((subagent) => subagent.status === 'done' && subagent.repliedSinceTask === true);
 }
 
 export function hasMakaConformanceEvidence(

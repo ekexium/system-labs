@@ -41,7 +41,7 @@ async function replaceJson(path: string, value: unknown): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 function equal(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-type AuthenticationDirectory = '.pi' | '.codex' | '.kimi-code' | '.config/Maka';
+type AuthenticationDirectory = '.pi' | '.prime' | '.codex' | '.kimi-code' | '.config/Maka';
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -106,6 +106,58 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
         await copyFromContainer(container, '/home/node/.pi/agent/auth.json', path);
         const refreshed = (await readJson(path))[provider];
         if (refreshed === undefined) throw new Error(`Refreshed Pi auth omitted ${provider}`);
+        const current = await readJson(hostPath);
+        if (equal(current[provider], refreshed)) return 'unchanged';
+        if (!equal(current[provider], credential)) throw new Error(`Host Pi credential for ${provider} changed concurrently`);
+        await replaceJson(hostPath, { ...current, [provider]: refreshed });
+        return 'updated';
+      },
+      dispose: () => rm(root, { recursive: true, force: true }),
+    };
+  }
+
+  if (agent.adapter === 'prime') {
+    const provider = agent.model.split('/', 1)[0];
+    if (provider !== 'openai-codex') throw new Error(`Unsupported Prime provider: ${provider}`);
+    const hostPath = join(homedir(), '.pi/agent/auth.json');
+    const host = await readJson(hostPath);
+    const credential = host[provider];
+    if (credential === undefined) throw new Error(`Prime authentication for ${provider} is unavailable`);
+    const directory = join(home, '.prime/agent');
+    await mkdir(join(directory, 'sessions'), { recursive: true, mode: 0o700 });
+    await writeFile(
+      join(directory, 'auth.json'),
+      `${JSON.stringify({ [provider]: credential }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+    await writeFile(join(directory, 'settings.json'), `${JSON.stringify({
+      enableBuiltinSkills: false,
+      bundledSkills: { websearch: false },
+      quietStartup: true,
+    }, null, 2)}\n`, { mode: 0o600 });
+    return {
+      root,
+      secretMaterial: [credential],
+      environment: {
+        PRIME_AGENT_CODING_AGENT_DIR: '/home/node/.prime/agent',
+        PRIME_AGENT_SESSION_DIR: '/home/node/.prime/agent/sessions',
+        PRIME_AGENT_KERNEL_PYTHON: '/opt/prime-kernel/bin/python',
+        PRIME_AGENT_BUILD_ID: 'v0.7.0',
+        PI_OFFLINE: '1',
+        PI_SKIP_VERSION_CHECK: '1',
+      },
+      description: {
+        kind: `prime:${provider}`,
+        source: '~/.pi/agent/auth.json',
+        stagedFiles: ['.prime/agent/auth.json', '.prime/agent/settings.json'],
+        refreshWriteback: 'provider-entry-merge',
+      },
+      install: (container) => install(root, container, '.prime'),
+      writeBack: async (container) => {
+        const path = join(root, 'refreshed.json');
+        await copyFromContainer(container, '/home/node/.prime/agent/auth.json', path);
+        const refreshed = (await readJson(path))[provider];
+        if (refreshed === undefined) throw new Error(`Refreshed Prime auth omitted ${provider}`);
         const current = await readJson(hostPath);
         if (equal(current[provider], refreshed)) return 'unchanged';
         if (!equal(current[provider], credential)) throw new Error(`Host Pi credential for ${provider} changed concurrently`);

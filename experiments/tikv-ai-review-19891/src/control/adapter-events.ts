@@ -104,6 +104,19 @@ export function normalizeRawEvent(envelope: WorkerEnvelope): NormalizedEvent[] {
     return [{ ...common, type: `maka.${type}`, data: event }];
   }
 
+  if (envelope.source === 'prime') {
+    const type = stringField(event.type) ?? 'unknown';
+    if (type === 'tool_execution_start') {
+      return [{ ...common, type: 'tool_start', toolCallId: stringField(event.toolCallId), toolName: stringField(event.toolName), data: event.args }];
+    }
+    if (type === 'tool_execution_end') {
+      return [{ ...common, type: 'tool_end', toolCallId: stringField(event.toolCallId), toolName: stringField(event.toolName), isError: event.isError === true, data: event.result }];
+    }
+    if (type === 'rlm_child_update') return [{ ...common, type: 'prime.rlm_child_update', data: event.child }];
+    if (type === 'message_end') return [{ ...common, type: 'message_end', data: event.message }];
+    return [{ ...common, type: `prime.${type}`, data: event }];
+  }
+
   if (envelope.source === 'mock') {
     return [{ ...common, type: stringField(event.type) ?? 'mock.unknown', data: event }];
   }

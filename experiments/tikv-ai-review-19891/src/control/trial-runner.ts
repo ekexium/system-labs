@@ -10,6 +10,7 @@ import { stageAuthentication } from './auth.js';
 import {
   CONFORMANCE_MAIN_PROMPT,
   CONFORMANCE_POSTFLIGHT_PROMPT,
+  CONFORMANCE_PRIME_RLM_PROMPT,
   CONFORMANCE_SWARM_PROMPT,
 } from './conformance.js';
 import {
@@ -168,7 +169,9 @@ export async function runConformance(input: {
 }): Promise<InvocationResult> {
   const prompt = input.agent.adapter === 'kimi-swarm'
     ? CONFORMANCE_SWARM_PROMPT
-    : CONFORMANCE_MAIN_PROMPT;
+    : input.agent.adapter === 'prime'
+      ? CONFORMANCE_PRIME_RLM_PROMPT
+      : CONFORMANCE_MAIN_PROMPT;
   const postflight = CONFORMANCE_POSTFLIGHT_PROMPT;
   return runInvocation({
     kind: 'conformance', runId: input.runId, caseId: input.caseId, promptId: 'conformance-v1',
@@ -223,7 +226,7 @@ async function runInvocation(input: InvocationInput): Promise<InvocationResult> 
     await startContainer(container);
     await auth.install(container);
     const metadata = await runCommand('docker', ['exec', container, 'sh', '-c',
-      "cat /opt/benchmark-metadata/tool-versions.tsv; printf '\\nkimi-sdk-source-commit\\t'; cat /opt/benchmark-metadata/kimi-sdk-source-commit.txt; printf 'kimi-sdk-pnpm-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256; printf 'kimi-sdk-runtime-package-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256; printf 'maka-agent-source-commit\\t'; cat /opt/benchmark-metadata/maka-agent-source-commit.txt; printf 'maka-agent-package-lock\\t'; cat /opt/benchmark-metadata/maka-agent-package-lock.sha256; printf 'maka-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/maka-agent-dist.sha256 | cut -d' ' -f1"]);
+      "cat /opt/benchmark-metadata/tool-versions.tsv; printf '\\nkimi-sdk-source-commit\\t'; cat /opt/benchmark-metadata/kimi-sdk-source-commit.txt; printf 'kimi-sdk-pnpm-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256; printf 'kimi-sdk-runtime-package-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256; printf 'maka-agent-source-commit\\t'; cat /opt/benchmark-metadata/maka-agent-source-commit.txt; printf 'maka-agent-package-lock\\t'; cat /opt/benchmark-metadata/maka-agent-package-lock.sha256; printf 'maka-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/maka-agent-dist.sha256 | cut -d' ' -f1; printf 'prime-agent-source-commit\\t'; cat /opt/benchmark-metadata/prime-agent-source-commit.txt; printf 'prime-agent-package-lock\\t'; cat /opt/benchmark-metadata/prime-agent-package-lock.sha256; printf 'prime-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/prime-agent-dist.sha256 | cut -d' ' -f1; printf 'prime-agent-python-lock\\t'; cat /opt/benchmark-metadata/prime-agent-python-lock.sha256; printf 'prime-agent-python-freeze-sha256\\t'; sha256sum /opt/benchmark-metadata/prime-agent-python-freeze.txt | cut -d' ' -f1"]);
     await artifact.writeTextExclusive('image-tool-versions.txt', metadata.stdout);
     const pid = await containerPid(container);
     network = new NetworkCapture(container, input.agent, `${artifact.directory}/network.ndjson`);

@@ -44,3 +44,9 @@ test('Maka network classification follows the selected connection provider', () 
     ...base, id: 'maka-kimi-k3', model: 'kimi-coding-plan/k3', connectionSlug: 'kimi-coding-plan',
   }), ['kimi.com', 'moonshot.cn']);
 });
+
+test('Prime OpenAI subscription classification includes observed content endpoints', () => {
+  assert.deepEqual(providerSuffixes({
+    id: 'prime-gpt-5.6-sol', adapter: 'prime', model: 'openai-codex/gpt-5.6-sol', supportedThinking: ['high'],
+  }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
+});

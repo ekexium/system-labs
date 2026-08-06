@@ -14,11 +14,12 @@ export type AgentId =
   | 'kimi-code-swarm-k3'
   | 'maka-gpt-5.6-sol'
   | 'maka-deepseek-v4-flash'
-  | 'maka-kimi-k3';
+  | 'maka-kimi-k3'
+  | 'prime-gpt-5.6-sol';
 
 export type ThinkingLevel = 'high' | 'max' | 'ultra';
 
-export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'maka' | 'mock';
+export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'maka' | 'prime' | 'mock';
 
 export interface AgentDefinition {
   readonly id: AgentId | 'mock-agent';
