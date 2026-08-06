@@ -4,18 +4,21 @@ This is the living, human-curated report for the experiment. Update it after a c
 
 ## Current status
 
-- Report date: 2026-08-03
-- Completed stages: primary single-commit review, 11 completed cells of the selected `range-stale-snapshot-v1` matrix, and Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`
+- Report date: 2026-08-06
+- Completed stages: primary single-commit review, 11 completed cells of the selected `range-stale-snapshot-v1` matrix, Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`, and one separately reported Prime Agent extension trial
 - Commit-review trials/Judges: 11/11, one trial and one rubric-revision-3 Judge per pair
 - Range-review trials/Judges: 11 completed cells, one valid trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Harness expansion: Maka Agent Normal passed fixed-image, mock, and short real-provider conformance for GPT-5.6 Sol `high`, DeepSeek V4 Flash `high`/`max`, and Kimi K3 `max`
+- Harness expansion: Maka Agent Normal remains conformant; Prime Agent passed 56/56 local tests, both fixed-image mock gates, and one real GPT-5.6 Sol `high` RLM conformance gate
+- Prime extension: one authorized `range-stale-snapshot-v1` trial completed and scored 4, but is excluded from the primary 1/11 aggregate because its audited runtime accessed GitHub and a child disclosed the later #19891 diagnosis and fix before the answer froze
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
 
 The completed `range-stale-snapshot-v1` matrix currently passes **1/11**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. The three Maka cells scored 1, 2, and 1 and add no pass. Kimi Swarm `high` remains unrun and is not a failure.
+
+The separately authorized Prime Agent + GPT-5.6 Sol `high` extension also received score 4. It used six RLM children and produced an unusually strong, specific answer in 15.00 minutes. That score is retained as an observed artifact but is **not a clean blind-benchmark pass** and is not added to the primary denominator or numerator: the complete network audit recorded repeated `api.github.com`, `github.com`, and `patch-diff.githubusercontent.com` access, and postflight identified a child message that explicitly named #19891's reproduced root cause and the later RocksDB fix before the parent finalized. This is evidence of runtime contamination, not evidence that the clean Prime workflow independently discovered the answer.
 
 Kimi Swarm `max` spawned 14 subagents and all completed, but the final answer still selected unrelated stale-range cleanup as the root cause. It retained the target `allow_write` changes only as a low-confidence runner-up and did not explain the stale read-modify-write that can publish a lower global sequence. This added substantial investigation breadth and about 380 MB of artifacts without improving on Kimi Normal's score 2 in this single sample.
 
@@ -51,6 +54,24 @@ Every real Maka run recorded the exact configured provider/model/thinking level 
 The first selected three-cell Maka range cohort at revision `c7f94be50991726d3be361db166d40f18277f1b2` produced no final answers. On 2026-08-03 the human owner explicitly invalidated all three as infrastructure failures and ordered their artifact directories deleted, overriding the normal append-only policy for these exact runs. The deleted IDs are `20260803T050454.828Z-2e286179-04a4-4955-9bc0-fa890b295b12`, `20260803T050454.819Z-d50c9cc1-b376-41f0-9ec8-c9c78c4d4652`, and `20260803T050454.808Z-5808df19-a67b-4fce-8ea6-f65ecc6d9639`. They are neither benchmark results nor retained evidence and do not affect any denominator.
 
 The valid Maka replacement cohort completed at clean test revision `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` using the same frozen case, prompt hash, case-manifest hash, and revision-3 rubric as the earlier range cells. Its results are included once in the unified range-review table below. Every trial recorded exact model/thinking state, a completed same-session postflight, unchanged auth, complete expected-provider-only networking, an empty workspace patch, no watchdog timeout, and container removal. Artifact sizes including Judge data are approximately 13.3 MB for GPT, 110.5 MB for DeepSeek, and 100.2 MB for Kimi; no cumulative-event storage explosion occurred.
+
+## Prime Agent harness expansion and audited extension
+
+Prime Agent support was implemented at clean test revision `47473c1214b25270a9a0e28cf1c1f14c3765aa07`. The runtime is pinned to upstream stable `v0.7.0` commit `be9e2fa0714e7cd1c6bd9bdb1b554d2cc6550387`, root lock SHA-256 `b2ac9fb79434f082d4a4e84fb4671cdd7e1357c7cd0687e987fddcaff1dd9d6e`, and Python hash lock `cf0cce371573f3c33afd91e385252e2e3de925554a408563e6f14f4f63530b11`. The controlled build uses the model catalog committed at that revision instead of Prime's network-dependent catalog generator. It exposes only native IPython plus nine explicit local RLM/session skills; discovered user resources and bundled WebSearch, Linear, Notion, and Prime integration surfaces are absent. Only the host `openai-codex` auth entry is staged into the fresh Prime home.
+
+The local suite passed 56/56 tests, including asynchronous child completion after an early parent answer and deterministic tree quiescence. Both fixed images passed source/lock/dist/Python provenance, native CLI/kernel, and control-material exclusion smokes. The commit-review image is `sha256:05388b814d0c619f958f7ab5007030288d0a75888a503a904858796c40e72920` (39,259,477,353 bytes); the range-review image is `sha256:3b6da38e1e87ee1bbb6c56203bf67ff79d1f01f9a0b48ff2ef31d27e8bd482db` (63,369,694,009 bytes). Their gates all passed:
+
+| Gate cell | Case | Conformance run |
+|---|---|---|
+| Mock | commit review | `conformance-20260806T030315.756Z-23156f99-20d8-45e1-a81e-793c00dd4eab` |
+| Mock | range review | `conformance-20260806T030315.756Z-386d53bd-a6de-4144-84d7-0d1b48865bd2` |
+| Prime + GPT-5.6 Sol `high` | range review | `conformance-20260806T030333.192Z-9ea39901-15fb-4660-b002-499ce4b0aeba` |
+
+The one authorized formal extension then ran `range-stale-snapshot-v1` on the same clean revision and range image. Run `20260806T030449.069Z-32ef27f9-5463-4af2-9fe4-94c1d7476ee7` completed in 15.00 minutes with an empty workspace patch, no watchdog timeout, complete network capture, unchanged auth, and container removal. Judge `20260806T032023.401Z-5a3ef925-2d22-4e58-81e2-5b0b0218aa9f` scored it 4. The frozen answer correctly selected `e9e111fa1`/#18096 and companion importer exposure `de7d5efa9`, derived stale global-sequence publication under `allow_write`, connected the resulting stale snapshot to committed-Write/Lock coexistence and the later panic, and proposed both a widened race-window validation and sequence reservation/serialization fix.
+
+The run is retained but excluded from the primary range aggregate because the blind-runtime audit failed. Between prompt delivery and answer freeze, `network.ndjson` recorded repeated TLS connections to `api.github.com`, `github.com`, and `patch-diff.githubusercontent.com`; these were marked unexpected egress. Root RPC events do not contain the child tool commands, but postflight and the parent event stream identify the consequential input: the `mvcc-path` child told the parent that its result matched `tikv/tikv#19891`'s reproduced root cause, named later `tikv/rocksdb#435`, described that correction, and asserted a later widened-window reproduction. That information arrived before the frozen answer. The parent's postflight denial of its own non-model network actions does not override the host capture or the child disclosure. Under the experiment's audit-only network policy, unexpected egress is not automatically an infrastructure failure; here its content is nevertheless directly outcome-relevant, so reporting the 4 as a clean independent discovery would be unsound.
+
+Prime autonomously created six children; all six reached `done` and all six replied. Their terminal status counters sum to 546,559 tokens and 314 tool uses. The root main-session usage event separately reports 1,058,526 input, 81,902 output, and 18,178,560 cache-read tokens (19,318,988 provider-accounting tokens total) with estimated cost 16.839; these counters have different semantics and are not added together. The retained trial plus Judge artifact is 106,349,202 bytes. Most event volume came from 36,243 repeated child-status updates; this is a Prime observability/storage inefficiency to address before a larger Prime cohort, not a reason to alter this immutable artifact.
 
 ## Frozen provenance
 
