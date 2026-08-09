@@ -237,6 +237,28 @@ RUN set -eux; \
     rm -rf .git apps docs; \
     find . -name tsconfig.tsbuildinfo -delete
 
+FROM system-base AS omp-runtime-builder
+ARG BUN_VERSION=1.3.14
+ARG BUN_LINUX_X64_SHA256=951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f
+ARG OMP_VERSION=17.2.12
+ARG OMP_SOURCE_COMMIT=45e12e5bb758198a920c6070e7e64cb33b21beac
+COPY docker/omp-runtime/package.json docker/omp-runtime/package-lock.json /opt/omp-runtime/
+RUN set -eux; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /tmp/bun.zip \
+      "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"; \
+    echo "${BUN_LINUX_X64_SHA256}  /tmp/bun.zip" | sha256sum -c -; \
+    unzip -q /tmp/bun.zip -d /tmp/bun; \
+    install -m 0755 /tmp/bun/bun-linux-x64/bun /opt/omp-runtime/bun; \
+    rm -rf /tmp/bun /tmp/bun.zip; \
+    cd /opt/omp-runtime; \
+    npm ci --omit=dev --omit=optional --ignore-scripts --audit=false --fund=false; \
+    test "$(./bun node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js --version)" = "omp/${OMP_VERSION}"; \
+    test -r node_modules/@oh-my-pi/pi-natives-linux-x64/pi_natives.linux-x64-baseline.node; \
+    test -r node_modules/@oh-my-pi/pi-natives-linux-x64/pi_natives.linux-x64-modern.node; \
+    printf '%s\n' "${OMP_SOURCE_COMMIT}" > SOURCE_COMMIT; \
+    sha256sum package-lock.json > PACKAGE_LOCK_SHA256; \
+    find node_modules/@oh-my-pi -type f -print0 | sort -z | xargs -0 sha256sum > DIST_SHA256SUMS
+
 FROM system-base AS benchmark-base
 
 COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
@@ -383,8 +405,11 @@ COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
 COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
 COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
+COPY --from=omp-runtime-builder /opt/omp-runtime /opt/omp-runtime
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/benchmark-worker \
+    && ln -s /opt/omp-runtime/bun /usr/local/bin/bun \
+    && ln -s /opt/omp-runtime/node_modules/.bin/omp /usr/local/bin/omp \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
@@ -396,7 +421,10 @@ RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kern
     && cp /opt/prime-agent/DIST_SHA256SUMS /opt/benchmark-metadata/prime-agent-dist.sha256 \
     && cp /opt/prime-agent/PYTHON_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-python-lock.sha256 \
     && cp /opt/prime-agent/PYTHON_FREEZE /opt/benchmark-metadata/prime-agent-python-freeze.txt \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && cp /opt/omp-runtime/SOURCE_COMMIT /opt/benchmark-metadata/omp-source-commit.txt \
+    && cp /opt/omp-runtime/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/omp-package-lock.sha256 \
+    && cp /opt/omp-runtime/DIST_SHA256SUMS /opt/benchmark-metadata/omp-dist.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
     && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
@@ -408,8 +436,11 @@ COPY --from=kimi-sdk-builder /opt/kimi-sdk /opt/kimi-sdk
 COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
 COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
+COPY --from=omp-runtime-builder /opt/omp-runtime /opt/omp-runtime
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/benchmark-worker \
+    && ln -s /opt/omp-runtime/bun /usr/local/bin/bun \
+    && ln -s /opt/omp-runtime/node_modules/.bin/omp /usr/local/bin/omp \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
@@ -421,7 +452,10 @@ RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kern
     && cp /opt/prime-agent/DIST_SHA256SUMS /opt/benchmark-metadata/prime-agent-dist.sha256 \
     && cp /opt/prime-agent/PYTHON_LOCK_SHA256 /opt/benchmark-metadata/prime-agent-python-lock.sha256 \
     && cp /opt/prime-agent/PYTHON_FREEZE /opt/benchmark-metadata/prime-agent-python-freeze.txt \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && cp /opt/omp-runtime/SOURCE_COMMIT /opt/benchmark-metadata/omp-source-commit.txt \
+    && cp /opt/omp-runtime/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/omp-package-lock.sha256 \
+    && cp /opt/omp-runtime/DIST_SHA256SUMS /opt/benchmark-metadata/omp-dist.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
     && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv

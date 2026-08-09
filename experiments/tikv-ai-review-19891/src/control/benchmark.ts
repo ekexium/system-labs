@@ -71,6 +71,12 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     model: 'openai-codex/gpt-5.6-sol',
     supportedThinking: ['high'],
   },
+  'omp-gpt-5.6-sol': {
+    id: 'omp-gpt-5.6-sol',
+    adapter: 'omp',
+    model: 'openai-codex/gpt-5.6-sol',
+    supportedThinking: ['high'],
+  },
 };
 
 export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {

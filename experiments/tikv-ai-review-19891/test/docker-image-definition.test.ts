@@ -93,6 +93,37 @@ test("Prime source, Node and Python locks, runtime outputs, and both final image
   assert.match(requirements, /--hash=sha256:/);
 });
 
+test("OMP, Bun, native runtime, and both final images are immutable inputs", async () => {
+  const [dockerfile, runtimePackageText, runtimeLockText, versions] = await Promise.all([
+    text("Dockerfile"),
+    text("docker/omp-runtime/package.json"),
+    text("docker/omp-runtime/package-lock.json"),
+    text("docker/tool-versions.env"),
+  ]);
+  const runtimePackage = JSON.parse(runtimePackageText);
+  const runtimeLock = JSON.parse(runtimeLockText);
+  assert.match(dockerfile, /FROM system-base AS omp-runtime-builder/);
+  assert.match(dockerfile, /BUN_VERSION=1\.3\.14/);
+  assert.match(dockerfile, /BUN_LINUX_X64_SHA256=951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f/);
+  assert.match(dockerfile, /OMP_VERSION=17\.2\.12/);
+  assert.match(dockerfile, /OMP_SOURCE_COMMIT=45e12e5bb758198a920c6070e7e64cb33b21beac/);
+  assert.match(dockerfile, /npm ci --omit=dev --omit=optional --ignore-scripts/);
+  assert.equal(runtimePackage.engines.bun, "1.3.14");
+  assert.equal(runtimePackage.dependencies["@oh-my-pi/pi-coding-agent"], "17.2.12");
+  assert.equal(runtimePackage.dependencies["@oh-my-pi/pi-natives-linux-x64"], "17.2.12");
+  assert.equal(runtimeLock.packages["node_modules/@oh-my-pi/pi-coding-agent"].version, "17.2.12");
+  assert.equal(runtimeLock.packages["node_modules/@oh-my-pi/pi-coding-agent"].integrity,
+    "sha512-+q+W4fyNQQ7xAKiN0mmOisWDDtKO0R/ZctTSsKqR4ulN3K1zfQ9HwiTxtg7HJHn5fwCy+X3BmUG72FatNUN8IA==");
+  assert.equal(runtimeLock.packages["node_modules/@oh-my-pi/pi-natives-linux-x64"].version, "17.2.12");
+  assert.equal(dockerfile.match(/COPY --from=omp-runtime-builder \/opt\/omp-runtime \/opt\/omp-runtime/g)?.length, 2);
+  assert.equal(dockerfile.match(/omp-source-commit\.txt/g)?.length, 2);
+  assert.equal(dockerfile.match(/omp-package-lock\.sha256/g)?.length, 2);
+  assert.equal(dockerfile.match(/omp-dist\.sha256/g)?.length, 2);
+  assert.match(versions, /^OMP_VERSION=17\.2\.12$/m);
+  assert.match(versions, /^OMP_SOURCE_COMMIT=45e12e5bb758198a920c6070e7e64cb33b21beac$/m);
+  assert.match(versions, /^OMP_PACKAGE_INTEGRITY=sha512-\+q\+W4fyNQQ7xAKiN0mmOisWDDtKO0R\/ZctTSsKqR4ulN3K1zfQ9HwiTxtg7HJHn5fwCy\+X3BmUG72FatNUN8IA==$/m);
+});
+
 test("final images default all package managers to offline operation", async () => {
   const dockerfile = await text("Dockerfile");
 

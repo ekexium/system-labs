@@ -14,7 +14,7 @@ import { projectPath } from '../src/control/paths.js';
 
 const COMMIT = '5a4166e29d2fae21cefe645d2bd7dcf1226c9d41';
 
-test('fixed agent matrix includes Maka normal-mode and the selected Prime subject', () => {
+test('fixed agent matrix includes the selected Maka, Prime, and OMP subjects', () => {
   assert.deepEqual(AGENT_IDS, [
     'codex-gpt-5.6-sol',
     'pi-gpt-5.6-sol',
@@ -25,7 +25,24 @@ test('fixed agent matrix includes Maka normal-mode and the selected Prime subjec
     'maka-deepseek-v4-flash',
     'maka-kimi-k3',
     'prime-gpt-5.6-sol',
+    'omp-gpt-5.6-sol',
   ]);
+});
+
+test('OMP exposes exactly GPT-5.6 Sol high without thinking fallback', async () => {
+  const omp = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'omp-gpt-5.6-sol', thinking: 'high',
+  });
+  assert.equal(omp.agent.adapter, 'omp');
+  assert.equal(omp.agent.model, 'openai-codex/gpt-5.6-sol');
+  await assert.rejects(
+    resolveTrialSelection({
+      caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+      agentId: 'omp-gpt-5.6-sol', thinking: 'max',
+    }),
+    /no fallback is allowed/,
+  );
 });
 
 test('Prime exposes exactly GPT-5.6 Sol high without thinking fallback', async () => {

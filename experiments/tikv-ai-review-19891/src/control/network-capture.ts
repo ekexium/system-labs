@@ -31,6 +31,7 @@ const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly st
   'kimi-swarm': ['kimi.com', 'moonshot.cn'],
   maka: [],
   prime: [],
+  omp: [],
   mock: [],
 };
 
@@ -48,6 +49,10 @@ export function providerSuffixes(agent: AgentDefinition): readonly string[] {
   if (agent.adapter === 'prime') {
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];
     throw new Error(`Unknown Prime provider for network classification: ${agent.model}`);
+  }
+  if (agent.adapter === 'omp') {
+    if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];
+    throw new Error(`Unknown OMP provider for network classification: ${agent.model}`);
   }
   return EXPECTED_SUFFIXES[agent.adapter];
 }

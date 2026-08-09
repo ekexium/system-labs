@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline';
 import { emit, runJsonlProcess } from './protocol.mjs';
 import { createKimiAdapter } from './kimi-adapter.mjs';
 import { createMakaAdapter } from './maka-adapter.mjs';
+import { createOmpAdapter } from './omp-adapter.mjs';
 import { createPiAdapter } from './pi-adapter.mjs';
 import { createPrimeAdapter } from './prime-adapter.mjs';
 
@@ -74,6 +75,7 @@ async function createAdapter() {
   if (config.adapter === 'kimi-normal' || config.adapter === 'kimi-swarm') return createKimiAdapter(config);
   if (config.adapter === 'maka') return createMakaAdapter(config);
   if (config.adapter === 'prime') return createPrimeAdapter(config);
+  if (config.adapter === 'omp') return createOmpAdapter(config);
   if (config.adapter === 'mock') return mockAdapter();
   throw new Error(`Unsupported adapter: ${config.adapter}`);
 }

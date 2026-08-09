@@ -117,6 +117,25 @@ export function normalizeRawEvent(envelope: WorkerEnvelope): NormalizedEvent[] {
     return [{ ...common, type: `prime.${type}`, data: event }];
   }
 
+  if (envelope.source === 'omp') {
+    const type = stringField(event.type) ?? 'unknown';
+    if (type === 'tool_execution_start') {
+      return [{ ...common, type: 'tool_start', toolCallId: stringField(event.toolCallId), toolName: stringField(event.toolName), data: event.args }];
+    }
+    if (type === 'tool_execution_end') {
+      return [{ ...common, type: 'tool_end', toolCallId: stringField(event.toolCallId), toolName: stringField(event.toolName), isError: event.isError === true, data: event.result }];
+    }
+    if (type === 'subagent_lifecycle') {
+      const payload = record(event.payload);
+      const status = stringField(payload?.status) ?? 'unknown';
+      return [{ ...common, type: `subagent.${status}`, data: payload }];
+    }
+    if (type === 'subagent_progress') return [{ ...common, type: 'omp.subagent_progress', data: event.payload }];
+    if (type === 'subagent_event') return [{ ...common, type: 'omp.subagent_event', data: event.payload }];
+    if (type === 'message_end') return [{ ...common, type: 'message_end', data: event.message }];
+    return [{ ...common, type: `omp.${type}`, data: event }];
+  }
+
   if (envelope.source === 'mock') {
     return [{ ...common, type: stringField(event.type) ?? 'mock.unknown', data: event }];
   }

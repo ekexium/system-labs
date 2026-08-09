@@ -50,3 +50,9 @@ test('Prime OpenAI subscription classification includes observed content endpoin
     id: 'prime-gpt-5.6-sol', adapter: 'prime', model: 'openai-codex/gpt-5.6-sol', supportedThinking: ['high'],
   }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
 });
+
+test('OMP OpenAI subscription classification includes observed content endpoints', () => {
+  assert.deepEqual(providerSuffixes({
+    id: 'omp-gpt-5.6-sol', adapter: 'omp', model: 'openai-codex/gpt-5.6-sol', supportedThinking: ['high'],
+  }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
+});

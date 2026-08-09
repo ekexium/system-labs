@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 import { stageAuthentication } from '../src/control/auth.js';
@@ -44,6 +45,39 @@ const PRIME_AGENT: AgentDefinition = {
   supportedThinking: ['high'],
 };
 
+const OMP_AGENT: AgentDefinition = {
+  id: 'omp-gpt-5.6-sol', adapter: 'omp', model: 'openai-codex/gpt-5.6-sol',
+  supportedThinking: ['high'],
+};
+
+function createOmpDatabase(path: string): void {
+  const database = new DatabaseSync(path);
+  try {
+    database.exec(`
+      CREATE TABLE auth_credentials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, credential_type TEXT NOT NULL,
+        data TEXT NOT NULL, disabled_cause TEXT DEFAULT NULL, identity_key TEXT DEFAULT NULL,
+        created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE auth_credential_blocks (credential_id INTEGER, provider_key TEXT, block_scope TEXT, blocked_until_ms INTEGER, updated_at INTEGER);
+      CREATE TABLE auth_credential_refresh_leases (credential_id INTEGER, owner TEXT, expires_at_ms INTEGER, updated_at INTEGER);
+      CREATE TABLE cache (key TEXT, value TEXT, expires_at INTEGER);
+      CREATE TABLE model_perf (model_key TEXT, samples REAL, output_tokens REAL, gen_ms REAL, ttft_samples REAL, ttft_ms REAL, updated_at INTEGER);
+      CREATE TABLE model_usage (model_key TEXT, last_used_at INTEGER);
+      CREATE TABLE settings (key TEXT, value TEXT, updated_at INTEGER);
+      CREATE TABLE usage_cost_history (id INTEGER, recorded_at INTEGER, provider TEXT, account_key TEXT, cost_usd REAL);
+      CREATE TABLE usage_history (id INTEGER, recorded_at INTEGER, provider TEXT, account_key TEXT, limit_id TEXT, label TEXT);
+    `);
+    const insert = database.prepare(`
+      INSERT INTO auth_credentials (provider, credential_type, data, disabled_cause, identity_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    insert.run('openai-codex', 'oauth', '{"access":"omp-access","refresh":"omp-refresh"}', null, 'active-account', 1, 1);
+    insert.run('openai-codex', 'oauth', '{"access":"disabled"}', 'expired', 'disabled-account', 1, 1);
+    insert.run('kimi-code', 'oauth', '{"access":"must-not-stage"}', null, 'kimi-account', 1, 1);
+  } finally { database.close(); }
+}
+
 test('authentication install uses canonical provider homes and scopes permissions as node', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-auth-test-'));
   const fakeHome = join(root, 'home');
@@ -57,6 +91,7 @@ test('authentication install uses canonical provider homes and scopes permission
 
   try {
     await mkdir(join(fakeHome, '.pi/agent'), { recursive: true });
+    await mkdir(join(fakeHome, '.omp/agent'), { recursive: true });
     await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
     await mkdir(join(fakeHome, '.config/Maka/workspaces/default'), { recursive: true });
     await mkdir(fakeBin);
@@ -64,6 +99,7 @@ test('authentication install uses canonical provider homes and scopes permission
       deepseek: { key: 'secret' },
       'openai-codex': { type: 'oauth', access: 'prime-access', refresh: 'prime-refresh' },
     }));
+    createOmpDatabase(join(fakeHome, '.omp/agent/agent.db'));
     await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     await writeFile(join(fakeHome, '.config/Maka/workspaces/default/llm-connections.json'), JSON.stringify({
@@ -138,6 +174,47 @@ test('authentication install uses canonical provider homes and scopes permission
     } finally {
       await stagedPrime.dispose();
     }
+    const stagedOmp = await stageAuthentication(OMP_AGENT);
+    try {
+      const stagedPath = join(stagedOmp.root, 'home/node/.omp/agent/agent.db');
+      const stagedDb = new DatabaseSync(stagedPath, { readOnly: true });
+      try {
+        const rows = stagedDb.prepare('SELECT provider, data FROM auth_credentials').all()
+          .map((row) => ({ ...row }));
+        assert.deepEqual(rows, [{ provider: 'openai-codex', data: '{"access":"omp-access","refresh":"omp-refresh"}' }]);
+      } finally { stagedDb.close(); }
+      assert.deepEqual(stagedOmp.environment, {
+        PI_CODING_AGENT_DIR: '/home/node/.omp/agent',
+        PI_CODING_AGENT_SESSION_DIR: '/home/node/.omp/agent/sessions',
+        PI_OFFLINE: '1',
+        PI_SKIP_VERSION_CHECK: '1',
+      });
+      await stagedOmp.install('trial-container');
+      const refreshedFile = join(root, 'omp-refreshed.db');
+      const sourceDb = new DatabaseSync(stagedPath, { readOnly: true });
+      try { sourceDb.exec(`VACUUM INTO '${refreshedFile.replaceAll("'", "''")}'`); }
+      finally { sourceDb.close(); }
+      const refreshedDb = new DatabaseSync(refreshedFile);
+      try {
+        refreshedDb.prepare('UPDATE auth_credentials SET data = ?, updated_at = ?').run(
+          '{"access":"omp-access-new","refresh":"omp-refresh-new"}', 2,
+        );
+      } finally { refreshedDb.close(); }
+      process.env.REFRESHED_FILE = refreshedFile;
+      assert.equal(await stagedOmp.writeBack('trial-container'), 'updated');
+      const hostDb = new DatabaseSync(join(fakeHome, '.omp/agent/agent.db'), { readOnly: true });
+      try {
+        const rows = hostDb.prepare('SELECT provider, data, disabled_cause FROM auth_credentials ORDER BY id').all()
+          .map((row) => ({ ...row }));
+        assert.deepEqual(rows, [
+          { provider: 'openai-codex', data: '{"access":"omp-access-new","refresh":"omp-refresh-new"}', disabled_cause: null },
+          { provider: 'openai-codex', data: '{"access":"disabled"}', disabled_cause: 'expired' },
+          { provider: 'kimi-code', data: '{"access":"must-not-stage"}', disabled_cause: null },
+        ]);
+      } finally { hostDb.close(); }
+    } finally {
+      await stagedOmp.dispose();
+    }
     const stagedMaka = await stageAuthentication(MAKA_AGENT);
     try {
       const workspace = join(stagedMaka.root, 'home/node/.config/Maka/workspaces/default');
@@ -194,7 +271,7 @@ test('authentication install uses canonical provider homes and scopes permission
       .trim()
       .split('\n')
       .map((line) => line.split('\x1f').filter(Boolean));
-    assert.equal(calls.length, 14);
+    assert.equal(calls.length, 18);
     assert.equal(calls[0]?.[0], 'cp');
     assert.deepEqual(calls[1], [
       'exec', '--user', 'node', 'trial-container',
@@ -227,14 +304,25 @@ test('authentication install uses canonical provider homes and scopes permission
     assert.equal(calls[10]?.[0], 'cp');
     assert.deepEqual(calls[11], [
       'exec', '--user', 'node', 'trial-container',
-      'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+      'find', '/home/node/.omp', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
     ]);
     assert.deepEqual(calls[12], [
       'exec', '--user', 'node', 'trial-container',
-      'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+      'find', '/home/node/.omp', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
     ]);
     assert.equal(calls[13]?.[0], 'cp');
-    assert.match(calls[13]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
+    assert.match(calls[13]?.[1] ?? '', /^trial-container:\/home\/node\/\.omp\//);
+    assert.equal(calls[14]?.[0], 'cp');
+    assert.deepEqual(calls[15], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
+    ]);
+    assert.deepEqual(calls[16], [
+      'exec', '--user', 'node', 'trial-container',
+      'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
+    ]);
+    assert.equal(calls[17]?.[0], 'cp');
+    assert.match(calls[17]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
   } finally {
     if (originalHome === undefined) delete process.env.HOME;
     else process.env.HOME = originalHome;

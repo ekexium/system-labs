@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { AgentDefinition } from '../shared/types.js';
 import { copyFromContainer, copyIntoContainer } from './docker.js';
 import { runCommand } from './subprocess.js';
@@ -41,7 +42,7 @@ async function replaceJson(path: string, value: unknown): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 function equal(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-type AuthenticationDirectory = '.pi' | '.prime' | '.codex' | '.kimi-code' | '.config/Maka';
+type AuthenticationDirectory = '.pi' | '.prime' | '.omp' | '.codex' | '.kimi-code' | '.config/Maka';
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -168,6 +169,8 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
     };
   }
 
+  if (agent.adapter === 'omp') return stageOmp(root, home, agent);
+
   if (agent.adapter === 'mock') {
     return {
       root, secretMaterial: [], environment: {},
@@ -203,6 +206,132 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
   if (agent.adapter === 'maka') return stageMaka(root, home, agent);
 
   return stageKimi(root, home);
+}
+
+interface OmpCredential {
+  readonly id: number;
+  readonly provider: string;
+  readonly credential_type: string;
+  readonly data: string;
+  readonly disabled_cause: string | null;
+  readonly identity_key: string | null;
+  readonly created_at: number;
+  readonly updated_at: number;
+}
+
+function sqlString(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+function readOmpCredential(database: DatabaseSync, provider: string): OmpCredential {
+  const rows = database.prepare(`
+    SELECT id, provider, credential_type, data, disabled_cause, identity_key, created_at, updated_at
+    FROM auth_credentials
+    WHERE provider = ? AND disabled_cause IS NULL
+    ORDER BY id
+  `).all(provider) as unknown as OmpCredential[];
+  if (rows.length !== 1) {
+    throw new Error(`OMP requires exactly one enabled ${provider} credential, found ${rows.length}`);
+  }
+  return rows[0] as OmpCredential;
+}
+
+function sameOmpCredential(left: OmpCredential, right: OmpCredential): boolean {
+  return left.provider === right.provider &&
+    left.credential_type === right.credential_type &&
+    left.data === right.data &&
+    left.disabled_cause === right.disabled_cause &&
+    left.identity_key === right.identity_key;
+}
+
+async function stageOmp(
+  root: string,
+  home: string,
+  agent: AgentDefinition,
+): Promise<StagedAuthentication> {
+  const separator = agent.model.indexOf('/');
+  if (separator < 1 || separator === agent.model.length - 1) throw new Error(`Invalid OMP model: ${agent.model}`);
+  const provider = agent.model.slice(0, separator);
+  if (provider !== 'openai-codex') throw new Error(`Unsupported OMP provider: ${provider}`);
+  const hostPath = join(homedir(), '.omp/agent/agent.db');
+  const host = new DatabaseSync(hostPath, { readOnly: true, timeout: 10_000 });
+  let credential: OmpCredential;
+  const directory = join(home, '.omp/agent');
+  const stagedPath = join(directory, 'agent.db');
+  await mkdir(join(directory, 'sessions'), { recursive: true, mode: 0o700 });
+  try {
+    credential = readOmpCredential(host, provider);
+    host.exec(`VACUUM INTO ${sqlString(stagedPath)}`);
+  } finally {
+    host.close();
+  }
+  const staged = new DatabaseSync(stagedPath, { timeout: 10_000 });
+  try {
+    staged.exec('BEGIN IMMEDIATE');
+    staged.prepare('DELETE FROM auth_credentials WHERE id <> ?').run(credential.id);
+    for (const table of [
+      'auth_credential_blocks', 'auth_credential_refresh_leases', 'cache', 'model_perf',
+      'model_usage', 'settings', 'usage_cost_history', 'usage_history',
+    ]) staged.exec(`DELETE FROM ${table}`);
+    staged.exec('COMMIT');
+  } catch (error) {
+    try { staged.exec('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    staged.close();
+  }
+
+  return {
+    root,
+    secretMaterial: parsedSecret(credential.data),
+    environment: {
+      PI_CODING_AGENT_DIR: '/home/node/.omp/agent',
+      PI_CODING_AGENT_SESSION_DIR: '/home/node/.omp/agent/sessions',
+      PI_OFFLINE: '1',
+      PI_SKIP_VERSION_CHECK: '1',
+    },
+    description: {
+      kind: `omp:${provider}`,
+      source: '~/.omp/agent/agent.db',
+      stagedFiles: ['.omp/agent/agent.db'],
+      refreshWriteback: 'provider-entry-merge',
+    },
+    install: (container) => install(root, container, '.omp'),
+    writeBack: async (container) => {
+      const refreshedPath = join(root, 'refreshed.db');
+      await copyFromContainer(container, '/home/node/.omp/agent/agent.db', refreshedPath);
+      const refreshedDb = new DatabaseSync(refreshedPath, { readOnly: true, timeout: 10_000 });
+      let refreshed: OmpCredential;
+      try { refreshed = readOmpCredential(refreshedDb, provider); }
+      finally { refreshedDb.close(); }
+      if (sameOmpCredential(credential, refreshed)) return 'unchanged';
+
+      const currentDb = new DatabaseSync(hostPath, { timeout: 10_000 });
+      try {
+        currentDb.exec('BEGIN IMMEDIATE');
+        const current = readOmpCredential(currentDb, provider);
+        if (!sameOmpCredential(current, credential)) {
+          throw new Error(`Host OMP credential for ${provider} changed concurrently`);
+        }
+        currentDb.prepare(`
+          UPDATE auth_credentials
+          SET credential_type = ?, data = ?, disabled_cause = ?, identity_key = ?, updated_at = ?
+          WHERE id = ?
+        `).run(
+          refreshed.credential_type, refreshed.data, refreshed.disabled_cause,
+          refreshed.identity_key, refreshed.updated_at, current.id,
+        );
+        currentDb.exec('COMMIT');
+      } catch (error) {
+        try { currentDb.exec('ROLLBACK'); } catch {}
+        throw error;
+      } finally {
+        currentDb.close();
+      }
+      return 'updated';
+    },
+    dispose: () => rm(root, { recursive: true, force: true }),
+  };
 }
 
 function stringMap(value: unknown, label: string): Record<string, string> {

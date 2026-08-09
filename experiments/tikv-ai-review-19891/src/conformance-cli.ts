@@ -6,6 +6,7 @@ import { AGENTS, AGENT_IDS, CASE_IDS, THINKING_LEVELS } from './control/benchmar
 import {
   hasKimiSwarmEvidence,
   hasMakaConformanceEvidence,
+  hasOmpConformanceEvidence,
   hasPrimeConformanceEvidence,
   isExactConformanceAnswer,
   type ConformanceEvent,
@@ -50,6 +51,9 @@ async function main(): Promise<void> {
       connectionSlug: agent.connectionSlug ?? '', model: agent.model, thinking,
     }),
     primeConfiguration: agent.adapter !== 'prime' || hasPrimeConformanceEvidence(events, {
+      model: agent.model, thinking,
+    }),
+    ompConfiguration: agent.adapter !== 'omp' || hasOmpConformanceEvidence(events, {
       model: agent.model, thinking,
     }),
     networkCaptureComplete: result.network.networkCaptureComplete,

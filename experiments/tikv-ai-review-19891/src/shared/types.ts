@@ -15,11 +15,12 @@ export type AgentId =
   | 'maka-gpt-5.6-sol'
   | 'maka-deepseek-v4-flash'
   | 'maka-kimi-k3'
-  | 'prime-gpt-5.6-sol';
+  | 'prime-gpt-5.6-sol'
+  | 'omp-gpt-5.6-sol';
 
 export type ThinkingLevel = 'high' | 'max' | 'ultra';
 
-export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'maka' | 'prime' | 'mock';
+export type AdapterKind = 'codex' | 'pi' | 'kimi-normal' | 'kimi-swarm' | 'maka' | 'prime' | 'omp' | 'mock';
 
 export interface AgentDefinition {
   readonly id: AgentId | 'mock-agent';

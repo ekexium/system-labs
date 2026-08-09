@@ -60,6 +60,25 @@ test('Maka normalization preserves native tool starts and results', () => {
   assert.equal(normalizeRawEvent(end)[0]?.isError, false);
 });
 
+test('OMP normalization preserves root tools and native subagent lifecycle', () => {
+  const start = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:00Z', type: 'raw_event', phase: 'main', source: 'omp',
+    event: { type: 'tool_execution_start', toolCallId: 'tool-1', toolName: 'task', args: { tasks: [] } },
+  }));
+  const child = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:01Z', type: 'raw_event', phase: 'main', source: 'omp',
+    event: { type: 'subagent_lifecycle', payload: { id: 'child-a', status: 'started' } },
+  }));
+  assert.deepEqual(normalizeRawEvent(start)[0], {
+    timestamp: '2026-01-01T00:00:00Z', phase: 'main', source: 'omp', type: 'tool_start',
+    toolCallId: 'tool-1', toolName: 'task', data: { tasks: [] },
+  });
+  assert.deepEqual(normalizeRawEvent(child)[0], {
+    timestamp: '2026-01-01T00:00:01Z', phase: 'main', source: 'omp', type: 'subagent.started',
+    data: { id: 'child-a', status: 'started' },
+  });
+});
+
 test('mock worker delivers prompts, tool events, usage, postflight, and clean termination', async () => {
   const child = spawn(process.execPath, [projectPath('src/worker/worker.mjs')], {
     env: { ...process.env, BENCH_WORKER_CONFIG: JSON.stringify({ adapter: 'mock', model: 'mock/local', thinking: 'high' }) },

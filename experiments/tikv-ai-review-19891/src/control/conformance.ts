@@ -16,6 +16,11 @@ export const CONFORMANCE_PRIME_RLM_PROMPT = `Use Prime Agent's native RLM delega
 After both child agents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
 CONFORMANCE_MAIN_OK`;
 
+export const CONFORMANCE_OMP_TASK_PROMPT = `Use OMP's native task tool for this task. In one batch task call, start exactly two read-only subagents in parallel: one must inspect the current Git commit hash, and the other must inspect the current Git commit subject. Wait for both delegated results; do not perform either inspection in the main agent.
+
+After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
+CONFORMANCE_MAIN_OK`;
+
 export function isExactConformanceAnswer(answer: string, expected: string): boolean {
   return answer.trim() === expected;
 }
@@ -27,7 +32,8 @@ export interface ConformanceEvent {
     readonly kind?: string;
     readonly subagentCount?: number;
     readonly subagentId?: string;
-    readonly subagents?: readonly { readonly id?: string; readonly status?: string; readonly repliedSinceTask?: boolean }[];
+    readonly id?: string;
+    readonly subagents?: readonly { readonly id?: string; readonly status?: string; readonly repliedSinceTask?: boolean; readonly resolvedModel?: string }[];
     readonly connectionSlug?: string;
     readonly providerType?: string;
     readonly provider?: string;
@@ -43,6 +49,37 @@ export interface ConformanceEvent {
     };
     readonly skillSurface?: { readonly enabled?: readonly string[] };
   } | undefined;
+}
+
+export function hasOmpConformanceEvidence(
+  events: readonly ConformanceEvent[],
+  expected: { readonly model: string; readonly thinking: string },
+): boolean {
+  const separator = expected.model.indexOf('/');
+  const provider = expected.model.slice(0, separator);
+  const model = expected.model.slice(separator + 1);
+  const configured = events.filter((event) => event.type === 'state' && event.data?.kind === 'configured');
+  if (configured.length !== 2 || configured.some((event) => {
+    const enabled = event.data?.toolSurface?.enabled ?? [];
+    const forbidden = new Set(['ask', 'browser', 'computer', 'github', 'manage_skill', 'memory_edit', 'recall', 'reflect', 'retain', 'web_search']);
+    return event.data?.provider !== provider || event.data?.model !== model ||
+      event.data?.thinking !== expected.thinking || event.data?.mode !== 'default-task-capable' ||
+      !['read', 'bash', 'edit', 'write', 'glob', 'grep', 'task', 'todo'].every((name) => enabled.includes(name)) ||
+      enabled.some((name) => forbidden.has(name) || name.startsWith('mcp__'));
+  })) return false;
+  const sessionIds = new Set(configured.flatMap((event) => event.data?.sessionId ? [event.data.sessionId] : []));
+  if (sessionIds.size !== 1) return false;
+
+  const summary = events.find((event) => event.type === 'state' && event.data?.kind === 'task_summary' && event.phase === 'main');
+  const subagents = summary?.data?.subagents ?? [];
+  const ids = subagents.flatMap((subagent) => subagent.id === undefined ? [] : [subagent.id]);
+  if ((summary?.data?.subagentCount ?? 0) !== 2 || new Set(ids).size !== 2 ||
+      subagents.some((subagent) => subagent.status !== 'completed' || subagent.resolvedModel !== expected.model)) return false;
+  const lifecycleIds = (type: string): Set<string> => new Set(events.flatMap((event) =>
+    event.type === type && event.data?.id !== undefined ? [event.data.id] : []));
+  const started = lifecycleIds('subagent.started');
+  const completed = lifecycleIds('subagent.completed');
+  return ids.every((id) => started.has(id) && completed.has(id));
 }
 
 export function hasPrimeConformanceEvidence(

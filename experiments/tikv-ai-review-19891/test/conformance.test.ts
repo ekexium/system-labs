@@ -3,11 +3,13 @@ import test from 'node:test';
 
 import {
   CONFORMANCE_MAIN_PROMPT,
+  CONFORMANCE_OMP_TASK_PROMPT,
   CONFORMANCE_POSTFLIGHT_PROMPT,
   CONFORMANCE_PRIME_RLM_PROMPT,
   CONFORMANCE_SWARM_PROMPT,
   hasKimiSwarmEvidence,
   hasMakaConformanceEvidence,
+  hasOmpConformanceEvidence,
   hasPrimeConformanceEvidence,
   isExactConformanceAnswer,
 } from '../src/control/conformance.js';
@@ -40,6 +42,50 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
   assert.match(CONFORMANCE_POSTFLIGHT_PROMPT, /no explanation/);
   assert.match(CONFORMANCE_SWARM_PROMPT, /start two read-only subagents in parallel/);
   assert.match(CONFORMANCE_PRIME_RLM_PROMPT, /exactly two read-only child agents in parallel/);
+  assert.match(CONFORMANCE_OMP_TASK_PROMPT, /one batch task call/);
+  assert.match(CONFORMANCE_OMP_TASK_PROMPT, /exactly two read-only subagents in parallel/);
+});
+
+test('OMP conformance requires default Task, one resumed session, and exactly two completed children', () => {
+  const configured = (phase: 'main' | 'postflight') => ({
+    phase, type: 'state', data: {
+      kind: 'configured', provider: 'openai-codex', model: 'gpt-5.6-sol', thinking: 'high',
+      mode: 'default-task-capable', sessionId: 'session-1',
+      toolSurface: { enabled: ['read', 'bash', 'edit', 'write', 'glob', 'grep', 'task', 'todo'] },
+    },
+  });
+  const fixture = [
+    configured('main'),
+    { phase: 'main' as const, type: 'subagent.started', data: { id: 'child-a' } },
+    { phase: 'main' as const, type: 'subagent.started', data: { id: 'child-b' } },
+    { phase: 'main' as const, type: 'subagent.completed', data: { id: 'child-a' } },
+    { phase: 'main' as const, type: 'subagent.completed', data: { id: 'child-b' } },
+    { phase: 'main' as const, type: 'state', data: {
+      kind: 'task_summary', subagentCount: 2,
+      subagents: [
+        { id: 'child-a', status: 'completed', resolvedModel: 'openai-codex/gpt-5.6-sol' },
+        { id: 'child-b', status: 'completed', resolvedModel: 'openai-codex/gpt-5.6-sol' },
+      ],
+    } },
+    configured('postflight'),
+  ];
+  const expected = { model: 'openai-codex/gpt-5.6-sol', thinking: 'high' };
+  assert.equal(hasOmpConformanceEvidence(fixture, expected), true);
+  assert.equal(hasOmpConformanceEvidence(fixture.map((event) => event.phase === 'postflight'
+    ? { ...event, data: { ...event.data, sessionId: 'session-2' } }
+    : event), expected), false);
+  assert.equal(hasOmpConformanceEvidence(fixture.map((event) => event.data.kind === 'task_summary'
+    ? { ...event, data: { ...event.data, subagents: [
+      { id: 'child-a', status: 'completed', resolvedModel: 'openai-codex/gpt-5.6-sol' },
+      { id: 'child-b', status: 'failed', resolvedModel: 'openai-codex/gpt-5.6-sol' },
+    ] } }
+    : event), expected), false);
+  assert.equal(hasOmpConformanceEvidence(fixture.map((event) => event.data.kind === 'task_summary'
+    ? { ...event, data: { ...event.data, subagents: [
+      { id: 'child-a', status: 'completed', resolvedModel: 'openai-codex/gpt-5.6-sol' },
+      { id: 'child-b', status: 'completed', resolvedModel: 'openai-codex/gpt-5.5' },
+    ] } }
+    : event), expected), false);
 });
 
 test('Prime conformance requires exact configuration, resumed session, and two done children', () => {
