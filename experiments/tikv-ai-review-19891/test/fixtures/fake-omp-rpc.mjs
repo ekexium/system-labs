@@ -38,6 +38,7 @@ function state() {
   };
 }
 
+send({ type: 'extension_ui_request', id: 'ui-1', method: 'setWidget', widgetKey: 'autoresearch' });
 send({ type: 'ready', protocolVersion: 1, supportedProtocolVersions: [1, 2], maxFrameBytes: 1048576, maxReassembledFrameBytes: 67108864 });
 
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });

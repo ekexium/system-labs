@@ -34,6 +34,15 @@ function compactOmpEvent(event) {
   return payload === undefined ? event : { ...event, payload: { ...payload, event: compactPiEvent(payload.event) } };
 }
 
+export function isBenignOmpUiEvent(event) {
+  return event?.type === 'extension_ui_request' &&
+    typeof event.id === 'string' &&
+    event.method === 'setWidget' &&
+    event.widgetKey === 'autoresearch' &&
+    event.widgetLines === undefined &&
+    event.widgetPlacement === undefined;
+}
+
 function numericDelta(after, before, key) {
   const end = record(after)?.[key];
   const start = record(before)?.[key];
@@ -295,7 +304,8 @@ class OmpRpc {
       }
       return;
     }
-    if (event?.type === 'extension_ui_request' || event?.type === 'host_tool_call' || event?.type === 'host_uri_request') {
+    if ((event?.type === 'extension_ui_request' && !isBenignOmpUiEvent(event)) ||
+        event?.type === 'host_tool_call' || event?.type === 'host_uri_request') {
       this.fail(new Error(`OMP requested forbidden host interaction: ${event.type}`));
       return;
     }

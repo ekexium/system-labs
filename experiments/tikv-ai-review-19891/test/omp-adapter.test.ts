@@ -15,6 +15,7 @@ interface OmpAdapterModule {
     summary(): { subagentCount: number; subagents: Array<{ id?: string; status?: string }> };
   };
   ompUsageDelta(after: unknown, before: unknown): Record<string, unknown>;
+  isBenignOmpUiEvent(event: unknown): boolean;
   createOmpAdapter(config: { model: string; thinking: string }, overrides?: {
     emit(type: string, fields: Record<string, unknown>): void;
   }): Promise<{
@@ -67,6 +68,24 @@ test('OMP usage is a phase delta over native cumulative root stats', () => {
   });
 });
 
+test('OMP permits only the built-in fire-and-forget autoresearch widget clear', () => {
+  assert.equal(omp.isBenignOmpUiEvent({
+    type: 'extension_ui_request', id: 'ui-1', method: 'setWidget', widgetKey: 'autoresearch',
+  }), true);
+  assert.equal(omp.isBenignOmpUiEvent({
+    type: 'extension_ui_request', id: 'ui-2', method: 'setWidget', widgetKey: 'other',
+  }), false);
+  assert.equal(omp.isBenignOmpUiEvent({
+    type: 'extension_ui_request', id: 'ui-3', method: 'setWidget', widgetKey: 'autoresearch', widgetLines: ['data'],
+  }), false);
+  assert.equal(omp.isBenignOmpUiEvent({
+    type: 'extension_ui_request', id: 'ui-4', method: 'setWidget', widgetKey: 'autoresearch', widgetPlacement: 'aboveEditor',
+  }), false);
+  assert.equal(omp.isBenignOmpUiEvent({
+    type: 'extension_ui_request', id: 'ui-5', method: 'input', title: 'input',
+  }), false);
+});
+
 test('OMP adapter retains one session, default task tool, full child lifecycle, and postflight', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-omp-test-'));
   const original = {
@@ -89,6 +108,8 @@ test('OMP adapter retains one session, default task tool, full child lifecycle, 
     assert.deepEqual(emitted.filter((event) => event.type === 'final').map((event) => event.fields.text), [
       'CONFORMANCE_MAIN_OK', 'CONFORMANCE_POSTFLIGHT_OK',
     ]);
+    assert.equal(emitted.some((event) => event.type === 'raw_event' &&
+      (event.fields.event as { method?: string } | undefined)?.method === 'setWidget'), true);
     const configured = emitted.filter((event) => event.type === 'state' &&
       (event.fields.data as { kind?: string } | undefined)?.kind === 'configured');
     assert.deepEqual(configured.map((event) => (event.fields.data as { sessionId: string }).sessionId), [sessionId, sessionId]);
