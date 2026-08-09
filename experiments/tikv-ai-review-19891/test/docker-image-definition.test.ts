@@ -94,11 +94,12 @@ test("Prime source, Node and Python locks, runtime outputs, and both final image
 });
 
 test("OMP, Bun, native runtime, and both final images are immutable inputs", async () => {
-  const [dockerfile, runtimePackageText, runtimeLockText, versions] = await Promise.all([
+  const [dockerfile, runtimePackageText, runtimeLockText, versions, overlay] = await Promise.all([
     text("Dockerfile"),
     text("docker/omp-runtime/package.json"),
     text("docker/omp-runtime/package-lock.json"),
     text("docker/tool-versions.env"),
+    text("src/worker/omp-benchmark-config.yml"),
   ]);
   const runtimePackage = JSON.parse(runtimePackageText);
   const runtimeLock = JSON.parse(runtimeLockText);
@@ -122,6 +123,10 @@ test("OMP, Bun, native runtime, and both final images are immutable inputs", asy
   assert.match(versions, /^OMP_VERSION=17\.2\.12$/m);
   assert.match(versions, /^OMP_SOURCE_COMMIT=45e12e5bb758198a920c6070e7e64cb33b21beac$/m);
   assert.match(versions, /^OMP_PACKAGE_INTEGRITY=sha512-\+q\+W4fyNQQ7xAKiN0mmOisWDDtKO0R\/ZctTSsKqR4ulN3K1zfQ9HwiTxtg7HJHn5fwCy\+X3BmUG72FatNUN8IA==$/m);
+  for (const surface of ["fetch", "web_search", "browser", "computer", "github", "ask", "autolearn"]) {
+    assert.match(overlay, new RegExp(`^${surface}:\\n  enabled: false$`, "m"));
+  }
+  assert.match(overlay, /^memory:\n  backend: "off"$/m);
 });
 
 test("final images default all package managers to offline operation", async () => {

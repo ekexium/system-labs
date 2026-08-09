@@ -1,0 +1,16 @@
+fetch:
+  enabled: false
+web_search:
+  enabled: false
+browser:
+  enabled: false
+computer:
+  enabled: false
+github:
+  enabled: false
+ask:
+  enabled: false
+memory:
+  backend: "off"
+autolearn:
+  enabled: false

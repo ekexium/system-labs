@@ -218,14 +218,8 @@ class OmpRpc {
       '--no-rules',
       '--no-prewalk',
       '--no-title',
-      '--config', 'fetch.enabled=false',
-      '--config', 'web_search.enabled=false',
-      '--config', 'browser.enabled=false',
-      '--config', 'computer.enabled=false',
-      '--config', 'github.enabled=false',
-      '--config', 'ask.enabled=false',
-      '--config', 'memory.backend=off',
-      '--config', 'autolearn.enabled=false',
+      '--tools', REQUIRED_TOOLS.join(','),
+      '--config', '/opt/benchmark-worker/omp-benchmark-config.yml',
     ];
     this.child = spawn(runtime, args, {
       cwd: tikvWorkspace,

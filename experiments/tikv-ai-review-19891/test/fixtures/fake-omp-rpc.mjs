@@ -1,6 +1,19 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline';
 
+const expectedTools = 'read,bash,edit,write,glob,grep,task,todo';
+const toolsIndex = process.argv.indexOf('--tools');
+const configIndex = process.argv.indexOf('--config');
+if (toolsIndex < 0 || process.argv[toolsIndex + 1] !== expectedTools) {
+  throw new Error(`unexpected OMP --tools arguments: ${JSON.stringify(process.argv.slice(2))}`);
+}
+if (configIndex < 0 || process.argv[configIndex + 1] !== '/opt/benchmark-worker/omp-benchmark-config.yml') {
+  throw new Error(`unexpected OMP --config arguments: ${JSON.stringify(process.argv.slice(2))}`);
+}
+if (process.argv.filter((argument) => argument === '--config').length !== 1) {
+  throw new Error(`OMP must load exactly one config overlay: ${JSON.stringify(process.argv.slice(2))}`);
+}
+
 let latest = null;
 let promptCount = 0;
 let subagents = [];
