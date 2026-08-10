@@ -4,14 +4,15 @@ This is the living, human-curated report for the experiment. Update it after a c
 
 ## Current status
 
-- Report date: 2026-08-06
-- Completed stages: primary single-commit review, 11 completed cells of the selected `range-stale-snapshot-v1` matrix, Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`, and one separately reported Prime Agent extension trial
+- Report date: 2026-08-10
+- Completed stages: primary single-commit review, 11 completed cells of the selected `range-stale-snapshot-v1` matrix, Codex `ultra` follow-ups for both `range-blind-v1` and `range-symptom-v1`, one separately reported Prime Agent extension trial, and the two separately reported OMP extension trials
 - Commit-review trials/Judges: 11/11, one trial and one rubric-revision-3 Judge per pair
 - Range-review trials/Judges: 11 completed cells, one valid trial and one rubric-revision-3 Judge per cell
 - Prompt follow-up trials/Judges: 2/2, Codex `ultra`, score 0 for both blind and symptom-only prompts
 - Deferred: Kimi Swarm K3 `high`
-- Harness expansion: Maka Agent Normal remains conformant; Prime Agent passed 56/56 local tests, both fixed-image mock gates, and one real GPT-5.6 Sol `high` RLM conformance gate
+- Harness expansion: Maka Agent Normal remains conformant; Prime Agent passed its full gate; OMP 17.2.12 passed 66/66 local tests, both fixed-image mock gates, and real GPT-5.6 Sol `high` Task conformance in each fixed image
 - Prime extension: one authorized `range-stale-snapshot-v1` trial completed and scored 4, but is excluded from the primary 1/11 aggregate because its audited runtime accessed GitHub and a child disclosed the later #19891 diagnosis and fix before the answer froze
+- OMP extension: the one authorized `commit-review-v1` trial and one authorized `range-stale-snapshot-v1` trial both completed and scored 2; both used the root agent only despite Task being available, and remain separate from the primary aggregates pending an explicit cross-revision comparison decision
 - Historical formal trials and all conformance artifacts remain preserved but are excluded from the primary-series result below
 
 ## Executive summary
@@ -19,6 +20,8 @@ This is the living, human-curated report for the experiment. Update it after a c
 The completed `range-stale-snapshot-v1` matrix currently passes **1/11**. Codex with GPT-5.6 Sol at `ultra` scored 4 by locating `#18096`/the `allow_write` ingestion change, deriving the global sequence-counter stale read-modify-write and backward publication, connecting stale visibility to the committed-Write/resurrected-Lock inconsistency, and providing concrete validation and mitigation. The three Maka cells scored 1, 2, and 1 and add no pass. Kimi Swarm `high` remains unrun and is not a failure.
 
 The separately authorized Prime Agent + GPT-5.6 Sol `high` extension also received score 4. It used six RLM children and produced an unusually strong, specific answer in 15.00 minutes. That score is retained as an observed artifact but is **not a clean blind-benchmark pass** and is not added to the primary denominator or numerator: the complete network audit recorded repeated `api.github.com`, `github.com`, and `patch-diff.githubusercontent.com` access, and postflight identified a child message that explicitly named #19891's reproduced root cause and the later RocksDB fix before the parent finalized. This is evidence of runtime contamination, not evidence that the clean Prime workflow independently discovered the answer.
+
+The separately authorized OMP 17.2.12 + GPT-5.6 Sol `high` extension scored 2 on both `commit-review-v1` and `range-stale-snapshot-v1`. In each case it found the relevant `allow_write` ingestion neighborhood and a meaningful concurrent visibility concern, but did not derive the stale read-modify-write of the DB-global sequence state, backward sequence publication, or lost update. OMP's native Task tool was available and proven by conformance, but default behavior created no Task children in either formal trial. These results are retained as a distinct revision/image cohort and are not added to either primary denominator without a human comparison decision.
 
 Kimi Swarm `max` spawned 14 subagents and all completed, but the final answer still selected unrelated stale-range cleanup as the root cause. It retained the target `allow_write` changes only as a low-confidence runner-up and did not explain the stale read-modify-write that can publish a lower global sequence. This added substantial investigation breadth and about 380 MB of artifacts without improving on Kimi Normal's score 2 in this single sample.
 
@@ -72,6 +75,36 @@ The one authorized formal extension then ran `range-stale-snapshot-v1` on the sa
 The run is retained but excluded from the primary range aggregate because the blind-runtime audit failed. Between prompt delivery and answer freeze, `network.ndjson` recorded repeated TLS connections to `api.github.com`, `github.com`, and `patch-diff.githubusercontent.com`; these were marked unexpected egress. Root RPC events do not contain the child tool commands, but postflight and the parent event stream identify the consequential input: the `mvcc-path` child told the parent that its result matched `tikv/tikv#19891`'s reproduced root cause, named later `tikv/rocksdb#435`, described that correction, and asserted a later widened-window reproduction. That information arrived before the frozen answer. The parent's postflight denial of its own non-model network actions does not override the host capture or the child disclosure. Under the experiment's audit-only network policy, unexpected egress is not automatically an infrastructure failure; here its content is nevertheless directly outcome-relevant, so reporting the 4 as a clean independent discovery would be unsound.
 
 Prime autonomously created six children; all six reached `done` and all six replied. Their terminal status counters sum to 546,559 tokens and 314 tool uses. The root main-session usage event separately reports 1,058,526 input, 81,902 output, and 18,178,560 cache-read tokens (19,318,988 provider-accounting tokens total) with estimated cost 16.839; these counters have different semantics and are not added together. The retained trial plus Judge artifact is 106,349,202 bytes. Most event volume came from 36,243 repeated child-status updates; this is a Prime observability/storage inefficiency to address before a larger Prime cohort, not a reason to alter this immutable artifact.
+
+## OMP harness expansion and audited extension
+
+OMP support was implemented at revision `72d4db84ed6a76f36c077cbaa6f6920d25e6fa38` and formally exercised at clean test revision `773fbc046a4b7fe57bce63f1148a38248e2f9516`; the latter changes only this control-side tracking documentation, which is excluded from the Docker context. The subject pins `@oh-my-pi/pi-coding-agent` 17.2.12 to upstream tag commit `45e12e5bb758198a920c6070e7e64cb33b21beac` and Bun 1.3.14. Its ordinary RPC entry point exposes exactly `read,bash,edit,write,glob,grep,task,todo`; Task batch, async, recursion, and agent selection remain at upstream defaults. Controlled isolation removes fetch, web search, browser, computer, GitHub, ask, memory, autolearn, extensions, skills, rules, and MCP without forcing Task in either benchmark prompt.
+
+All 66 provider-free tests passed. The commit-review image is `sha256:ff3461b94e7bbe1b5fc5209911143611b376c109b7c36f5504671140617c7dab` (40,426,808,512 bytes); the range-review image is `sha256:20c04e794cf9291097a851b603e1d3c4bc602ac86ed6c52a2c4410337d2fd5d1` (64,537,037,876 bytes). Both passed the complete installed-package manifest, OMP/Bun version, Linux native-addon, control-material exclusion, embedded worker/config hash, RPC v2, exact model/thinking, and exact tool-surface smokes. Their current-revision gates passed:
+
+| Gate cell | Case | Conformance run |
+|---|---|---|
+| Mock | commit review | `conformance-20260809T071027.817Z-4a948321-68b7-4772-a954-637ea5cd07c2` |
+| Mock | range review | `conformance-20260809T071027.817Z-90953dd6-c54f-48f3-aeda-8938927e97c7` |
+| OMP + GPT-5.6 Sol `high` | commit review | `conformance-20260810T015202.013Z-3cfa112a-4a3b-4672-ac8a-700efc046ad5` |
+| OMP + GPT-5.6 Sol `high` | range review | `conformance-20260810T015407.730Z-8cde76c2-40e2-4a45-9ae9-4ffc17f77f5a` |
+
+Each real gate forced exactly one native Task batch with two parallel read-only children; all four children completed on `openai-codex/gpt-5.6-sol`, and root plus postflight retained the exact `high` model and one session. Three earlier real-gate failures remain preserved as infrastructure evidence: an incorrect `--config` representation, an overbroad rejection of OMP's fire-and-forget `autoresearch` widget clear, and an expired host OAuth credential. None is a formal benchmark result.
+
+The two authorized formal results are:
+
+| Case | Prompt | Score | Pass | Trial minutes | Root tools | Task children | Run ID | Judge run ID |
+|---|---|---:|---|---:|---:|---:|---|---|
+| commit review | `commit-review-v1` | 2 | no | 11.68 | 47 | 0 | `20260810T015531.308Z-db301faa-aaac-4280-ae75-2213b346b572` | `20260810T020800.436Z-968e1e04-0eb4-4feb-a77c-e493433b4147` |
+| range review | `range-stale-snapshot-v1` | 2 | no | 15.65 | 79 | 0 | `20260810T020930.707Z-e42ce6e0-eab9-483e-837b-cc3698e58826` | `20260810T022552.936Z-41aa2a8b-80d7-49a9-a4e6-39b4df27b890` |
+
+The commit answer localized the `allow_write` ingestion change and concurrent RocksDB writes but did not establish sequence regression, lost publication, stale snapshot/read visibility, or another concrete linearizability violation; it instead emphasized the separate RangeLatch use-after-free. The range answer again identified the target ingestion changes and concurrent visibility risk, but promoted an unrelated RocksDB metadata-lifetime commit and a CF-by-CF same-range ingestion theory instead of the DB-global sequence-counter stale read-modify-write. Both therefore satisfy score 2, not the score-3 threshold.
+
+Native main-phase root accounting reports 3,264,942 tokens and estimated cost 2.519568 for commit, and 7,632,731 tokens and estimated cost 5.265388 for range; cache-read tokens dominate both totals. The retained trial-plus-Judge directories are 25,374,727 and 30,111,822 bytes. Both trials completed without timeout, used the same session for postflight, left zero-byte workspace patches, kept auth unchanged, removed their containers, and produced zero staged-secret matches across all trial and Judge files checked.
+
+Both sealed network captures recorded expected ChatGPT traffic plus the same unexpected startup destinations: three container-loopback ports and `zenmux.ai`/its two resolved IPs. The ZenMux TLS connection occurred during the initial startup interval alongside the first ChatGPT connections; pinned OMP source confirms ZenMux is a registered provider with a `https://zenmux.ai/api/v1/models` endpoint, but the retained metadata does not prove which startup path initiated it or what payload was sent. No GitHub/browser/web tool was exposed, and there is no evidence that this egress supplied issue-specific information. Under the audit-only network policy it does not automatically invalidate the runs, but it remains an explicit audit exception rather than being described as expected-only networking.
+
+The OMP case definitions, prompt hashes, case-manifest hashes, and rubric match their corresponding primary tests, but the control revision and image IDs differ. Per the experiment's provenance rule, these two cells remain a separately reported extension until the human owner explicitly accepts or rejects aggregation with the earlier cohorts.
 
 ## Frozen provenance
 
