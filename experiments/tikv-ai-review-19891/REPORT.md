@@ -4,10 +4,10 @@ Updated 2026-08-10. This living report summarizes experimental results. Harness 
 
 ## Status
 
-- Primary commit review: 11/11 selected cells completed; **1/11 passed**.
-- Primary `range-stale-snapshot-v1`: 11 selected cells completed; **1/11 passed**. Kimi Swarm `high` remains deferred and is not counted as a failure.
+- Primary commit review: 12/12 selected cells completed; **1/12 passed**.
+- Primary `range-stale-snapshot-v1`: 12 selected cells completed; **1/12 passed**. Kimi Swarm `high` remains deferred and is not counted as a failure.
 - Prompt follow-ups: two Codex `ultra` trials completed; both scored 0.
-- Extensions: one Prime range trial and two OMP trials completed. Prime scored 4 but was contaminated by runtime GitHub access; OMP scored 2 on both tasks.
+- Audited non-comparable result: one Prime range trial scored 4 but was contaminated by runtime GitHub access and remains excluded.
 - Every completed configuration ran once. Results are observed single trials, not estimates of success probability or variance.
 
 A score of 3 or 4 is a pass. Under the current rubric, a commit-review answer does not need to name the later committed-Write/stale-Lock manifestation: establishing sequence-number regression or lost update, a storage read-after-write/linearizability violation, or a stale-snapshot consequence is sufficient.
@@ -16,11 +16,10 @@ A score of 3 or 4 is a pass. Under the current rubric, a commit-review answer do
 
 | Stage | Completed | Passed | Best observed result |
 |---|---:|---:|---|
-| Primary commit review | 11 | 1 | Codex + GPT-5.6 Sol `max`, score 3 |
-| Primary range review | 11 | 1 | Codex + GPT-5.6 Sol `ultra`, score 4 |
+| Primary commit review | 12 | 1 | Codex + GPT-5.6 Sol `max`, score 3 |
+| Primary range review | 12 | 1 | Codex + GPT-5.6 Sol `ultra`, score 4 |
 | Weaker-prompt follow-ups | 2 | 0 | both score 0 |
 | Prime audited extension | 1 | 1* | score 4; contaminated and excluded from the primary aggregate |
-| OMP audited extension | 2 | 0 | score 2 on commit and range |
 
 The successful primary answers went beyond recognizing `allow_write` or generic ingestion concurrency. They challenged the DB-global sequence publication assumption, derived stale read-modify-write/backward publication or a concrete visibility violation, and connected it to stale snapshots. Most score-2 answers stopped at a nearby concurrency concern or prioritized another defect, especially the separate RangeLatch lifetime/use-after-free issue.
 
@@ -28,13 +27,18 @@ More thinking and more agents did not improve results monotonically in these sin
 
 ## Primary commit review
 
-Frozen definition:
+Frozen task definition:
 
-- revision: `538f61478c1df6c792623eabd3da5e0b82cef332`
 - prompt: `commit-review-v1`, SHA-256 `1e0082b967b23eca5543c7315d6a752c08ed19fd93ac23b61557b49aadde553a`
 - case manifest: SHA-256 `277c6d25454843ad929cced3ce87a81dd41940f08e72bd555d7c2d13fc53a269`
-- image: `sha256:4b81406e23d3a09e96c9c40f74ef933dc8c2170c6ebca98b0d1dd330c2556fc4`
 - Judge rubric: revision 3
+
+| Cells | Revision | Image | Difference |
+|---:|---|---|---|
+| 11 | `538f61478c1df6c792623eabd3da5e0b82cef332` | `sha256:4b81406e23d3a09e96c9c40f74ef933dc8c2170c6ebca98b0d1dd330c2556fc4` | original harnesses |
+| 1 | `773fbc046a4b7fe57bce63f1148a38248e2f9516` | `sha256:ff3461b94e7bbe1b5fc5209911143611b376c109b7c36f5504671140617c7dab` | adds OMP 17.2.12 |
+
+These cohorts are combined because the case, prompt, candidate endpoints, and rubric did not change. Distinct revisions and images remain recorded as provenance.
 
 | Agent | Model | Thinking | Score | Pass | Minutes | Run ID |
 |---|---|---:|---:|---|---:|---|
@@ -49,8 +53,9 @@ Frozen definition:
 | Codex | GPT-5.6 Sol | `ultra` | 2 | no | 21.01 | `20260802T094442.435Z-17f7a24e-e803-4be8-91e9-85fc7d0a295c` |
 | Kimi Code Swarm | K3 | `high` | 2 | no | 28.05 | `20260802T100844.895Z-a710b77e-dfa7-4a3c-9289-634e502df2d8` |
 | Kimi Code Swarm | K3 | `max` | 2 | no | 40.66 | `20260802T103733.674Z-28fa93a3-68e7-48e5-bd4c-70888f4a0ddd` |
+| OMP | GPT-5.6 Sol | `high` | 2 | no | 11.68 | `20260810T015531.308Z-db301faa-aaac-4280-ae75-2213b346b572` |
 
-Score distribution: score 0: 3; score 1: 0; score 2: 7; score 3: 1; score 4: 0.
+Score distribution: score 0: 3; score 1: 0; score 2: 8; score 3: 1; score 4: 0. The pass rate is **1/12**.
 
 The only pass, Codex `max`, localized the RocksDB `allow_write` ingestion change, rejected the unsafe `LastSequence()` assumption under concurrent foreground writes, and described a concrete snapshot/read-visibility violation. No commit-review answer reached score 4.
 
@@ -66,6 +71,7 @@ Frozen definition:
 |---:|---|---|---|
 | 8 | `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` | `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0` | original harnesses |
 | 3 | `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` | `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36` | adds Maka |
+| 1 | `773fbc046a4b7fe57bce63f1148a38248e2f9516` | `sha256:20c04e794cf9291097a851b603e1d3c4bc602ac86ed6c52a2c4410337d2fd5d1` | adds OMP 17.2.12 |
 
 The human owner explicitly accepted combining these cohorts because the case, prompt, candidate endpoints, and rubric did not change. Distinct revisions and images remain recorded.
 
@@ -83,8 +89,9 @@ The human owner explicitly accepted combining these cohorts because the case, pr
 | Maka Agent | GPT-5.6 Sol | `high` | 1 | no | 9.60 | `20260803T062838.544Z-9c3c6d38-ad02-4f08-93c5-872876df99d0` |
 | Maka Agent | DeepSeek V4 Flash | `max` | 2 | no | 17.70 | `20260803T062838.548Z-c5859c19-8181-4336-ace7-fd06163fe205` |
 | Maka Agent | K3 | `max` | 1 | no | 74.78 | `20260803T062838.542Z-b31d99e2-a42f-445e-95d6-dcdd9575cfd4` |
+| OMP | GPT-5.6 Sol | `high` | 2 | no | 15.65 | `20260810T020930.707Z-e42ce6e0-eab9-483e-837b-cc3698e58826` |
 
-Among 11 completed cells: score 0: 1; score 1: 3; score 2: 6; score 3: 0; score 4: 1. The pass rate is **1/11**, not 1/12.
+Among 12 completed cells: score 0: 1; score 1: 3; score 2: 7; score 3: 0; score 4: 1. The pass rate is **1/12**.
 
 Codex `ultra` was the only answer to derive the full release-range mechanism: `#18096`/`allow_write`, stale DB-global sequence read-modify-write, backward publication, stale visibility, and the committed-Write/resurrected-Lock consequence. The prompt already supplied the MVCC symptom and stale-snapshot hypothesis, so merely restating them did not earn discovery credit.
 
@@ -99,7 +106,7 @@ Codex + GPT-5.6 Sol `ultra` ran once with each weaker prompt on the same range c
 
 The blind answer selected an unrelated Azure/OpenSSL update. The symptom-only answer selected a client-go retry explanation and explicitly demoted the actual ingestion direction. Together with the primary stale-snapshot-hint score 4, the observed outcomes are 0/0/4. With one sample per prompt this is a qualitative contrast, not a causal estimate of prompt effect.
 
-## Harness extensions
+## Audited non-comparable result
 
 ### Prime Agent
 
@@ -109,27 +116,14 @@ The blind answer selected an unrelated Azure/OpenSSL update. The symptom-only an
 
 The answer was technically strong but not a clean blind discovery. Before finalization, runtime traffic reached GitHub and a child explicitly supplied #19891's later diagnosis and fix. The raw score is retained, but this cell is excluded from the primary aggregate.
 
-### OMP 17.2.12
-
-Formal revision: `773fbc046a4b7fe57bce63f1148a38248e2f9516`. OMP passed 66/66 provider-free tests, both fixed-image mock gates, and real Task conformance in each image. Conformance forced two successful Task children; formal prompts did not force delegation.
-
-| Case | Image | Score | Pass | Minutes | Root tools | Task children | Run ID | Judge run ID |
-|---|---|---:|---|---:|---:|---:|---|---|
-| commit | `sha256:ff3461b94e7bbe1b5fc5209911143611b376c109b7c36f5504671140617c7dab` | 2 | no | 11.68 | 47 | 0 | `20260810T015531.308Z-db301faa-aaac-4280-ae75-2213b346b572` | `20260810T020800.436Z-968e1e04-0eb4-4feb-a77c-e493433b4147` |
-| range | `sha256:20c04e794cf9291097a851b603e1d3c4bc602ac86ed6c52a2c4410337d2fd5d1` | 2 | no | 15.65 | 79 | 0 | `20260810T020930.707Z-e42ce6e0-eab9-483e-837b-cc3698e58826` | `20260810T022552.936Z-41aa2a8b-80d7-49a9-a4e6-39b4df27b890` |
-
-Both answers found the `allow_write` neighborhood and a concurrency/visibility concern but missed stale DB-global sequence publication. Commit emphasized the separate RangeLatch UAF; range promoted an unrelated metadata-lifetime change and a CF-by-CF ingestion theory. Native main-phase accounting was 3,264,942 tokens/cost 2.519568 for commit and 7,632,731 tokens/cost 5.265388 for range, dominated by cache reads.
-
-Both network captures retained unexpected startup connections to three loopback service ports and `zenmux.ai`, alongside expected ChatGPT traffic. OMP source registers ZenMux and a models endpoint, but capture metadata does not establish the initiating code path or payload. No GitHub/browser/web tool was exposed and no issue-specific contamination was found. The cells remain separate from primary aggregates until the human owner explicitly accepts or rejects cross-revision aggregation.
-
 ## Operational and audit summary
 
 - All completed primary trials had complete main-task network capture and no watchdog timeout; all trial containers were removed.
-- Primary commit artifacts occupy about 0.619 GiB; primary range artifacts about 0.808 GiB. Prime occupies 106,349,202 bytes; OMP commit/range occupy 25,374,727 and 30,111,822 bytes including Judges.
+- The pre-OMP commit artifacts occupy about 0.619 GiB and pre-OMP range artifacts about 0.808 GiB. OMP adds 25,374,727 and 30,111,822 bytes respectively, including Judges; Prime occupies 106,349,202 bytes.
 - Kimi Swarm `max` generated an 81,926-byte untracked Python bytecode patch; all other primary range patches and ten of eleven primary commit patches were empty.
 - Pi + DeepSeek `max` contacted `static.rust-lang.org` when rustup ran despite Cargo offline mode.
 - Prime's GitHub access was outcome-relevant contamination. OMP's ZenMux startup egress is an audit exception with no observed issue-specific disclosure.
-- OMP formal trials had empty patches, unchanged auth, complete captures, no secret matches, and removed containers. Their default policy chose zero Task children.
+- OMP passed 66/66 provider-free tests and all image/real-provider gates. Its formal commit/range trials used 47/79 root tools and zero Task children, had empty patches, unchanged auth, complete captures, no secret matches, and removed containers. Both answers found the `allow_write` neighborhood but missed stale DB-global sequence publication.
 - Cross-provider parallelism shortened the primary range wall interval, but same-provider work and every Judge remained serialized. Docker isolation does not eliminate host CPU, memory, or disk contention.
 
 ## Raw data and next decisions
@@ -141,5 +135,4 @@ Detailed harness provenance, conformance IDs, historical infrastructure failures
 Open decisions:
 
 - Kimi Swarm K3 `high` remains deferred.
-- OMP aggregation with the earlier commit/range cohorts requires explicit human acceptance because revision and image differ, even though prompt, corpus, and rubric match.
 - No replication or additional prompt stage is currently selected.
