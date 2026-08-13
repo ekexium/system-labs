@@ -23,16 +23,31 @@ function record(value) {
 
 function array(value) { return Array.isArray(value) ? value : []; }
 
+function decodedToolResult(content) {
+  if (typeof content !== 'string') return content;
+  try { return JSON.parse(content); } catch { return content; }
+}
+
 function textFromToolResult(content) {
-  if (typeof content === 'string') return content;
-  const item = record(content);
+  const decoded = decodedToolResult(content);
+  if (typeof decoded === 'string') return decoded;
+  const item = record(decoded);
   return typeof item?.text === 'string' ? item.text : undefined;
 }
 
 function taskResults(content) {
-  const item = record(content);
+  const item = record(decodedToolResult(content));
   const multi = record(item?.MultiResult);
   return array(multi?.results).map(record).filter(Boolean);
+}
+
+function grokToolResultEvidence(content) {
+  const text = textFromToolResult(content);
+  return {
+    startedId: text?.match(/(?:^|\n)subagent_id:\s*([0-9a-f-]{36})(?:\n|$)/)?.[1],
+    startedType: text?.match(/(?:^|\n)type:\s*([^\n]+)(?:\n|$)/)?.[1],
+    results: taskResults(content),
+  };
 }
 
 function sameStringSet(actual, expected) {
@@ -99,14 +114,12 @@ export function createGrokAdapter(config) {
         for (const value of array(message?.content)) {
           const block = record(value);
           if (block?.type !== 'tool_result') continue;
-          const startedText = textFromToolResult(block.content);
-          const startedId = startedText?.match(/(?:^|\n)subagent_id:\s*([0-9a-f-]{36})(?:\n|$)/)?.[1];
-          const startedType = startedText?.match(/(?:^|\n)type:\s*([^\n]+)(?:\n|$)/)?.[1];
+          const { startedId, startedType, results } = grokToolResultEvidence(block.content);
           if (startedId !== undefined && !children.has(startedId)) {
             children.set(startedId, { id: startedId, status: 'running', agent: startedType });
             emit('raw_event', { phase: name, source: 'grok', event: { type: 'subagent_lifecycle', status: 'started', id: startedId, agent: startedType } });
           }
-          for (const result of taskResults(block.content)) {
+          for (const result of results) {
             if (typeof result.task_id !== 'string') continue;
             const previous = children.get(result.task_id) ?? { id: result.task_id };
             const status = typeof result.status === 'string' ? result.status : 'unknown';

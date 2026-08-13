@@ -22,8 +22,22 @@ function value(args: readonly string[], flag: string): string {
   return result;
 }
 
+function rejectUnknownArguments(args: readonly string[]): void {
+  const allowed = new Set(['--case', '--agent', '--thinking']);
+  const seen = new Set<string>();
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index];
+    if (flag === undefined || !allowed.has(flag)) throw new Error(`Unknown argument: ${flag ?? '<missing>'}`);
+    if (seen.has(flag)) throw new Error(`Duplicate argument: ${flag}`);
+    const argument = args[index + 1];
+    if (argument === undefined || argument.startsWith('--')) throw new Error(`Missing required ${flag}`);
+    seen.add(flag);
+  }
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  rejectUnknownArguments(args);
   const caseName = value(args, '--case');
   if (!(CASE_IDS as readonly string[]).includes(caseName)) throw new Error(`Unknown case: ${caseName}`);
   const agentName = value(args, '--agent');

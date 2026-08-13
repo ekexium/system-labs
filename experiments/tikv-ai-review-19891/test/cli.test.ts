@@ -55,3 +55,17 @@ test('conformance requires one of the two fixed cases before starting', async ()
     },
   );
 });
+
+test('conformance rejects unknown flags instead of silently running a provider call', async () => {
+  await assert.rejects(
+    execFileAsync(process.execPath, [
+      projectPath('dist/src/conformance-cli.js'), '--case', 'commit-review',
+      '--agent', 'mock-agent', '--thinking', 'high', '--mock', 'true',
+    ], { encoding: 'utf8' }),
+    (error: unknown) => {
+      assert.equal(typeof error, 'object');
+      assert.match(String((error as { stderr?: string }).stderr), /Unknown argument: --mock/);
+      return true;
+    },
+  );
+});
