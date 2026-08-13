@@ -136,6 +136,28 @@ export function normalizeRawEvent(envelope: WorkerEnvelope): NormalizedEvent[] {
     return [{ ...common, type: `omp.${type}`, data: event }];
   }
 
+  if (envelope.source === 'grok') {
+    const type = stringField(event.type) ?? 'unknown';
+    if (type === 'subagent_lifecycle') {
+      const status = stringField(event.status) ?? 'unknown';
+      return [{ ...common, type: `subagent.${status}`, data: event }];
+    }
+    const message = record(event.message);
+    const content = Array.isArray(message?.content) ? message.content : [];
+    const normalized: NormalizedEvent[] = [];
+    for (const item of content) {
+      const block = record(item);
+      if (block?.type === 'tool_use') {
+        normalized.push({ ...common, type: 'tool_start', toolCallId: stringField(block.id), toolName: stringField(block.name), data: block.input });
+      }
+      if (block?.type === 'tool_result') {
+        normalized.push({ ...common, type: 'tool_end', toolCallId: stringField(block.tool_use_id), isError: block.is_error === true, data: block.content });
+      }
+    }
+    if (normalized.length > 0) return normalized;
+    return [{ ...common, type: `grok.${type}`, data: event }];
+  }
+
   if (envelope.source === 'mock') {
     return [{ ...common, type: stringField(event.type) ?? 'mock.unknown', data: event }];
   }

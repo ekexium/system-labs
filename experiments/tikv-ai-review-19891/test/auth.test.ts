@@ -50,6 +50,11 @@ const OMP_AGENT: AgentDefinition = {
   supportedThinking: ['high'],
 };
 
+const GROK_AGENT: AgentDefinition = {
+  id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',
+  connectionSlug: 'packycode', supportedThinking: ['high'],
+};
+
 function createOmpDatabase(path: string): void {
   const database = new DatabaseSync(path);
   try {
@@ -92,6 +97,7 @@ test('authentication install uses canonical provider homes and scopes permission
   try {
     await mkdir(join(fakeHome, '.pi/agent'), { recursive: true });
     await mkdir(join(fakeHome, '.omp/agent'), { recursive: true });
+    await mkdir(join(fakeHome, '.grok'), { recursive: true });
     await mkdir(join(fakeHome, '.kimi-code/credentials'), { recursive: true });
     await mkdir(join(fakeHome, '.config/Maka/workspaces/default'), { recursive: true });
     await mkdir(fakeBin);
@@ -100,6 +106,7 @@ test('authentication install uses canonical provider homes and scopes permission
       'openai-codex': { type: 'oauth', access: 'prime-access', refresh: 'prime-refresh' },
     }));
     createOmpDatabase(join(fakeHome, '.omp/agent/agent.db'));
+    await writeFile(join(fakeHome, '.grok/config.toml'), `[models]\ndefault = "grok-4.6"\n\n[model]\n[model."grok-4.6"]\nmodel = "grok-4.6"\nbase_url = "https://slb-v1.api.fan/v1/"\nname = "PackyCode"\napi_backend = "responses"\ncontext_window = 500000\napi_key = "grok-secret"\n\n[model."unrelated"]\napi_key = "must-not-stage"\n`);
     await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     await writeFile(join(fakeHome, '.config/Maka/workspaces/default/llm-connections.json'), JSON.stringify({
@@ -214,6 +221,20 @@ test('authentication install uses canonical provider homes and scopes permission
       } finally { hostDb.close(); }
     } finally {
       await stagedOmp.dispose();
+    }
+    const stagedGrok = await stageAuthentication(GROK_AGENT);
+    try {
+      const controlled = await readFile(join(stagedGrok.root, 'home/node/.grok/config.toml'), 'utf8');
+      assert.match(controlled, /api_key = "grok-secret"/);
+      assert.doesNotMatch(controlled, /must-not-stage/);
+      assert.equal(stagedGrok.description.refreshWriteback, 'none');
+      assert.deepEqual(stagedGrok.environment, {
+        GROK_HOME: '/home/node/.grok', GROK_DISABLE_AUTOUPDATER: '1',
+        GROK_TELEMETRY_ENABLED: '0', GROK_TELEMETRY_TRACE_UPLOAD: '0', GROK_FEEDBACK_ENABLED: '0',
+      });
+      assert.equal(await stagedGrok.writeBack('trial-container'), 'unchanged');
+    } finally {
+      await stagedGrok.dispose();
     }
     const stagedMaka = await stageAuthentication(MAKA_AGENT);
     try {

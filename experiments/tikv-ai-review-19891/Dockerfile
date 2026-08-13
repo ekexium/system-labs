@@ -259,6 +259,21 @@ RUN set -eux; \
     sha256sum package-lock.json > PACKAGE_LOCK_SHA256; \
     find node_modules/@oh-my-pi -type f -print0 | sort -z | xargs -0 sha256sum > DIST_SHA256SUMS
 
+FROM system-base AS grok-build-runtime
+ARG GROK_BUILD_VERSION=1.0.3
+ARG GROK_BUILD_BUILD_ID=1a29d5bc12
+ARG GROK_BUILD_LINUX_X86_64_SHA256=2a7d46dea3fbed067e4072258b835d401e017d6848dc996279f0fb3d668a0961
+RUN set -eux; \
+    mkdir -p /opt/grok-build; \
+    curl --retry 8 --retry-all-errors --connect-timeout 30 -fsSLo /opt/grok-build/grok \
+      "https://x.ai/cli/grok-${GROK_BUILD_VERSION}-linux-x86_64"; \
+    echo "${GROK_BUILD_LINUX_X86_64_SHA256}  /opt/grok-build/grok" | sha256sum -c -; \
+    chmod 0755 /opt/grok-build/grok; \
+    test "$(/opt/grok-build/grok --version)" = "grok ${GROK_BUILD_VERSION} (${GROK_BUILD_BUILD_ID})"; \
+    printf '%s\n' "${GROK_BUILD_VERSION}" > /opt/grok-build/VERSION; \
+    printf '%s\n' "${GROK_BUILD_BUILD_ID}" > /opt/grok-build/BUILD_ID; \
+    sha256sum /opt/grok-build/grok > /opt/grok-build/BINARY_SHA256
+
 FROM system-base AS benchmark-base
 
 COPY docker/.npmrc docker/package.json docker/package-lock.json /opt/agent-runtime/
@@ -406,10 +421,12 @@ COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
 COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
 COPY --from=omp-runtime-builder /opt/omp-runtime /opt/omp-runtime
+COPY --from=grok-build-runtime /opt/grok-build /opt/grok-build
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/grok-build /opt/benchmark-worker \
     && ln -s /opt/omp-runtime/bun /usr/local/bin/bun \
     && ln -s /opt/omp-runtime/node_modules/.bin/omp /usr/local/bin/omp \
+    && ln -s /opt/grok-build/grok /usr/local/bin/grok \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
@@ -424,7 +441,10 @@ RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kern
     && cp /opt/omp-runtime/SOURCE_COMMIT /opt/benchmark-metadata/omp-source-commit.txt \
     && cp /opt/omp-runtime/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/omp-package-lock.sha256 \
     && cp /opt/omp-runtime/DIST_SHA256SUMS /opt/benchmark-metadata/omp-dist.sha256 \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && cp /opt/grok-build/VERSION /opt/benchmark-metadata/grok-build-version.txt \
+    && cp /opt/grok-build/BUILD_ID /opt/benchmark-metadata/grok-build-build-id.txt \
+    && cp /opt/grok-build/BINARY_SHA256 /opt/benchmark-metadata/grok-build-binary.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\ngrok-build\t1.0.3\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
     && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv
@@ -437,10 +457,12 @@ COPY --from=maka-agent-builder /src/maka-agent /opt/maka-agent
 COPY --from=prime-agent-builder /src/prime-agent /opt/prime-agent
 COPY --from=prime-agent-builder /opt/prime-kernel /opt/prime-kernel
 COPY --from=omp-runtime-builder /opt/omp-runtime /opt/omp-runtime
+COPY --from=grok-build-runtime /opt/grok-build /opt/grok-build
 COPY src/worker /opt/benchmark-worker
-RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/benchmark-worker \
+RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kernel /opt/omp-runtime /opt/grok-build /opt/benchmark-worker \
     && ln -s /opt/omp-runtime/bun /usr/local/bin/bun \
     && ln -s /opt/omp-runtime/node_modules/.bin/omp /usr/local/bin/omp \
+    && ln -s /opt/grok-build/grok /usr/local/bin/grok \
     && cp /opt/kimi-sdk/SOURCE_COMMIT /opt/benchmark-metadata/kimi-sdk-source-commit.txt \
     && cp /opt/kimi-sdk/PNPM_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256 \
     && cp /opt/kimi-sdk/RUNTIME_PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256 \
@@ -455,7 +477,10 @@ RUN chmod -R a+rX /opt/kimi-sdk /opt/maka-agent /opt/prime-agent /opt/prime-kern
     && cp /opt/omp-runtime/SOURCE_COMMIT /opt/benchmark-metadata/omp-source-commit.txt \
     && cp /opt/omp-runtime/PACKAGE_LOCK_SHA256 /opt/benchmark-metadata/omp-package-lock.sha256 \
     && cp /opt/omp-runtime/DIST_SHA256SUMS /opt/benchmark-metadata/omp-dist.sha256 \
-    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
+    && cp /opt/grok-build/VERSION /opt/benchmark-metadata/grok-build-version.txt \
+    && cp /opt/grok-build/BUILD_ID /opt/benchmark-metadata/grok-build-build-id.txt \
+    && cp /opt/grok-build/BINARY_SHA256 /opt/benchmark-metadata/grok-build-binary.sha256 \
+    && printf 'kimi-sdk\t0.15.0\nmaka-agent\t0.1.0\nprime-agent\t0.7.0\nomp\t17.2.12\nbun\t1.3.14\ngrok-build\t1.0.3\nprime-kernel-python\t' >> /opt/benchmark-metadata/tool-versions.tsv \
     && /opt/prime-kernel/bin/python --version 2>&1 | cut -d' ' -f2 >> /opt/benchmark-metadata/tool-versions.tsv
 USER node
 WORKDIR /workspace/tikv

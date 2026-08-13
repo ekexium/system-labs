@@ -13,7 +13,7 @@ export interface StagedAuthentication {
   readonly environment: Readonly<Record<string, string>>;
   readonly description: {
     readonly kind: string; readonly source: string; readonly stagedFiles: readonly string[];
-    readonly refreshWriteback: 'provider-entry-merge' | 'atomic-file-replace';
+    readonly refreshWriteback: 'provider-entry-merge' | 'atomic-file-replace' | 'none';
   };
   install(container: string): Promise<void>;
   writeBack(container: string): Promise<'unchanged' | 'updated'>;
@@ -42,7 +42,7 @@ async function replaceJson(path: string, value: unknown): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 function equal(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-type AuthenticationDirectory = '.pi' | '.prime' | '.omp' | '.codex' | '.kimi-code' | '.config/Maka';
+type AuthenticationDirectory = '.pi' | '.prime' | '.omp' | '.grok' | '.codex' | '.kimi-code' | '.config/Maka';
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -171,6 +171,8 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
 
   if (agent.adapter === 'omp') return stageOmp(root, home, agent);
 
+  if (agent.adapter === 'grok') return stageGrok(root, home, agent);
+
   if (agent.adapter === 'mock') {
     return {
       root, secretMaterial: [], environment: {},
@@ -206,6 +208,95 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
   if (agent.adapter === 'maka') return stageMaka(root, home, agent);
 
   return stageKimi(root, home);
+}
+
+interface GrokRoute {
+  readonly model: string;
+  readonly baseUrl: string;
+  readonly name: string;
+  readonly apiBackend: string;
+  readonly contextWindow: number;
+  readonly apiKey: string;
+}
+
+function parseTomlString(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (!/^"(?:[^"\\]|\\.)*"$/.test(trimmed)) throw new Error(`${label} must be a TOML basic string`);
+  try { return JSON.parse(trimmed) as string; }
+  catch { throw new Error(`${label} contains an invalid string escape`); }
+}
+
+function fixedGrokRoute(config: string, model: string): GrokRoute {
+  if (model !== 'grok-4.6') throw new Error(`Unsupported Grok Build model route: ${model}`);
+  const header = `[model."${model}"]`;
+  const start = config.split('\n').findIndex((line) => line.trim() === header);
+  if (start < 0) throw new Error(`Grok Build route ${model} is unavailable`);
+  const values = new Map<string, string>();
+  for (const line of config.split('\n').slice(start + 1)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('[')) break;
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(trimmed);
+    if (match === null) throw new Error(`Unsupported Grok Build route syntax near ${trimmed.slice(0, 40)}`);
+    const [, key, value] = match;
+    if (key === undefined || value === undefined) throw new Error('Invalid Grok Build route entry');
+    if (values.has(key)) throw new Error(`Duplicate Grok Build route key: ${key}`);
+    values.set(key, value);
+  }
+  const required = (key: string): string => {
+    const value = values.get(key);
+    if (value === undefined) throw new Error(`Grok Build route ${model} omits ${key}`);
+    return value;
+  };
+  const route: GrokRoute = {
+    model: parseTomlString(required('model'), 'Grok model'),
+    baseUrl: parseTomlString(required('base_url'), 'Grok base_url').replace(/\/$/, ''),
+    name: parseTomlString(required('name'), 'Grok route name'),
+    apiBackend: parseTomlString(required('api_backend'), 'Grok api_backend'),
+    contextWindow: Number.parseInt(required('context_window'), 10),
+    apiKey: parseTomlString(required('api_key'), 'Grok api_key'),
+  };
+  if (route.model !== model || route.baseUrl !== 'https://slb-v1.api.fan/v1' ||
+      route.name !== 'PackyCode' || route.apiBackend !== 'responses' ||
+      route.contextWindow !== 500_000 || route.apiKey === '') {
+    throw new Error(`Grok Build route ${model} does not match the frozen PackyCode configuration`);
+  }
+  return route;
+}
+
+async function stageGrok(
+  root: string,
+  home: string,
+  agent: AgentDefinition,
+): Promise<StagedAuthentication> {
+  if (agent.connectionSlug !== 'packycode') throw new Error(`Unsupported Grok Build connection: ${String(agent.connectionSlug)}`);
+  const hostPath = join(homedir(), '.grok/config.toml');
+  const route = fixedGrokRoute(await readFile(hostPath, 'utf8'), agent.model);
+  const directory = join(home, '.grok');
+  await mkdir(join(directory, 'sessions'), { recursive: true, mode: 0o700 });
+  const quote = (value: string): string => JSON.stringify(value);
+  const controlledConfig = `[models]\ndefault = ${quote(agent.model)}\n\n[model]\n\n[model.${quote(agent.model)}]\nmodel = ${quote(route.model)}\nbase_url = ${quote(route.baseUrl)}\nname = ${quote(route.name)}\napi_backend = ${quote(route.apiBackend)}\ncontext_window = ${route.contextWindow}\napi_key = ${quote(route.apiKey)}\n`;
+  await writeFile(join(directory, 'config.toml'), controlledConfig, { mode: 0o600 });
+  return {
+    root,
+    secretMaterial: [route.apiKey],
+    environment: {
+      GROK_HOME: '/home/node/.grok',
+      GROK_DISABLE_AUTOUPDATER: '1',
+      GROK_TELEMETRY_ENABLED: '0',
+      GROK_TELEMETRY_TRACE_UPLOAD: '0',
+      GROK_FEEDBACK_ENABLED: '0',
+    },
+    description: {
+      kind: 'grok-build:packycode-api-key',
+      source: '~/.grok/config.toml:model.grok-4.6',
+      stagedFiles: ['.grok/config.toml'],
+      refreshWriteback: 'none',
+    },
+    install: (container) => install(root, container, '.grok'),
+    writeBack: async () => 'unchanged',
+    dispose: () => rm(root, { recursive: true, force: true }),
+  };
 }
 
 interface OmpCredential {

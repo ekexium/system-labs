@@ -32,6 +32,7 @@ const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly st
   maka: [],
   prime: [],
   omp: [],
+  grok: ['api.fan'],
   mock: [],
 };
 

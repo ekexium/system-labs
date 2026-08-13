@@ -3,11 +3,13 @@ import test from 'node:test';
 
 import {
   CONFORMANCE_MAIN_PROMPT,
+  CONFORMANCE_GROK_SUBAGENT_PROMPT,
   CONFORMANCE_OMP_TASK_PROMPT,
   CONFORMANCE_POSTFLIGHT_PROMPT,
   CONFORMANCE_PRIME_RLM_PROMPT,
   CONFORMANCE_SWARM_PROMPT,
   hasKimiSwarmEvidence,
+  hasGrokConformanceEvidence,
   hasMakaConformanceEvidence,
   hasOmpConformanceEvidence,
   hasPrimeConformanceEvidence,
@@ -44,6 +46,32 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
   assert.match(CONFORMANCE_PRIME_RLM_PROMPT, /exactly two read-only child agents in parallel/);
   assert.match(CONFORMANCE_OMP_TASK_PROMPT, /one batch task call/);
   assert.match(CONFORMANCE_OMP_TASK_PROMPT, /exactly two read-only subagents in parallel/);
+  assert.match(CONFORMANCE_GROK_SUBAGENT_PROMPT, /exactly two read-only explore subagents in parallel/);
+});
+
+test('Grok conformance requires the isolated local surface, resumed session, and two model-pinned children', () => {
+  const configured = (phase: 'main' | 'postflight') => ({ phase, type: 'state', data: {
+    kind: 'configured', connectionSlug: 'packycode', model: 'grok-4.6', thinking: 'high',
+    mode: 'default-subagents', sessionId: 'session-1', toolSurface: { enabled: [
+      'get_command_or_subagent_output', 'grep', 'kill_command_or_subagent', 'list_dir',
+      'read_file', 'run_terminal_command', 'search_replace', 'spawn_subagent', 'todo_write', 'write',
+    ] },
+  } });
+  const fixture = [
+    configured('main'),
+    { phase: 'main' as const, type: 'subagent.started', data: { id: 'a' } },
+    { phase: 'main' as const, type: 'subagent.started', data: { id: 'b' } },
+    { phase: 'main' as const, type: 'subagent.completed', data: { id: 'a' } },
+    { phase: 'main' as const, type: 'subagent.completed', data: { id: 'b' } },
+    { phase: 'main' as const, type: 'state', data: { kind: 'subagent_summary', subagentCount: 2, subagents: [
+      { id: 'a', status: 'completed', resolvedModel: 'grok-4.6' },
+      { id: 'b', status: 'completed', resolvedModel: 'grok-4.6' },
+    ] } },
+    configured('postflight'),
+  ];
+  assert.equal(hasGrokConformanceEvidence(fixture, { model: 'grok-4.6', thinking: 'high' }), true);
+  assert.equal(hasGrokConformanceEvidence(fixture.map((event) => event.phase === 'postflight'
+    ? { ...event, data: { ...event.data, sessionId: 'session-2' } } : event), { model: 'grok-4.6', thinking: 'high' }), false);
 });
 
 test('OMP conformance requires default Task, one resumed session, and exactly two completed children', () => {

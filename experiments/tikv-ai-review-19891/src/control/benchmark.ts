@@ -77,6 +77,13 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     model: 'openai-codex/gpt-5.6-sol',
     supportedThinking: ['high'],
   },
+  'grok-build-grok-4.6': {
+    id: 'grok-build-grok-4.6',
+    adapter: 'grok',
+    model: 'grok-4.6',
+    connectionSlug: 'packycode',
+    supportedThinking: ['high'],
+  },
 };
 
 export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {

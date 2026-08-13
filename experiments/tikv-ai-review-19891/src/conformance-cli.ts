@@ -5,6 +5,7 @@ import { createRunId } from './control/artifact-store.js';
 import { AGENTS, AGENT_IDS, CASE_IDS, THINKING_LEVELS } from './control/benchmark.js';
 import {
   hasKimiSwarmEvidence,
+  hasGrokConformanceEvidence,
   hasMakaConformanceEvidence,
   hasOmpConformanceEvidence,
   hasPrimeConformanceEvidence,
@@ -54,6 +55,9 @@ async function main(): Promise<void> {
       model: agent.model, thinking,
     }),
     ompConfiguration: agent.adapter !== 'omp' || hasOmpConformanceEvidence(events, {
+      model: agent.model, thinking,
+    }),
+    grokConfiguration: agent.adapter !== 'grok' || hasGrokConformanceEvidence(events, {
       model: agent.model, thinking,
     }),
     networkCaptureComplete: result.network.networkCaptureComplete,

@@ -9,6 +9,7 @@ import { ArtifactStore } from './artifact-store.js';
 import { stageAuthentication } from './auth.js';
 import {
   CONFORMANCE_MAIN_PROMPT,
+  CONFORMANCE_GROK_SUBAGENT_PROMPT,
   CONFORMANCE_OMP_TASK_PROMPT,
   CONFORMANCE_POSTFLIGHT_PROMPT,
   CONFORMANCE_PRIME_RLM_PROMPT,
@@ -174,7 +175,9 @@ export async function runConformance(input: {
       ? CONFORMANCE_PRIME_RLM_PROMPT
       : input.agent.adapter === 'omp'
         ? CONFORMANCE_OMP_TASK_PROMPT
-        : CONFORMANCE_MAIN_PROMPT;
+        : input.agent.adapter === 'grok'
+          ? CONFORMANCE_GROK_SUBAGENT_PROMPT
+          : CONFORMANCE_MAIN_PROMPT;
   const postflight = CONFORMANCE_POSTFLIGHT_PROMPT;
   return runInvocation({
     kind: 'conformance', runId: input.runId, caseId: input.caseId, promptId: 'conformance-v1',
@@ -230,7 +233,9 @@ async function runInvocation(input: InvocationInput): Promise<InvocationResult> 
     await auth.install(container);
     const metadata = await runCommand('docker', ['exec', container, 'sh', '-c',
       "cat /opt/benchmark-metadata/tool-versions.tsv; printf '\\nkimi-sdk-source-commit\\t'; cat /opt/benchmark-metadata/kimi-sdk-source-commit.txt; printf 'kimi-sdk-pnpm-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-pnpm-lock.sha256; printf 'kimi-sdk-runtime-package-lock\\t'; cat /opt/benchmark-metadata/kimi-sdk-runtime-package-lock.sha256; printf 'maka-agent-source-commit\\t'; cat /opt/benchmark-metadata/maka-agent-source-commit.txt; printf 'maka-agent-package-lock\\t'; cat /opt/benchmark-metadata/maka-agent-package-lock.sha256; printf 'maka-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/maka-agent-dist.sha256 | cut -d' ' -f1; printf 'prime-agent-source-commit\\t'; cat /opt/benchmark-metadata/prime-agent-source-commit.txt; printf 'prime-agent-package-lock\\t'; cat /opt/benchmark-metadata/prime-agent-package-lock.sha256; printf 'prime-agent-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/prime-agent-dist.sha256 | cut -d' ' -f1; printf 'prime-agent-python-lock\\t'; cat /opt/benchmark-metadata/prime-agent-python-lock.sha256; printf 'prime-agent-python-freeze-sha256\\t'; sha256sum /opt/benchmark-metadata/prime-agent-python-freeze.txt | cut -d' ' -f1; printf 'omp-source-commit\\t'; cat /opt/benchmark-metadata/omp-source-commit.txt; printf 'omp-package-lock\\t'; cat /opt/benchmark-metadata/omp-package-lock.sha256; printf 'omp-dist-manifest-sha256\\t'; sha256sum /opt/benchmark-metadata/omp-dist.sha256 | cut -d' ' -f1"]);
-    await artifact.writeTextExclusive('image-tool-versions.txt', metadata.stdout);
+    const grokMetadata = await runCommand('docker', ['exec', container, 'sh', '-c',
+      "printf 'grok-build-version\\t'; cat /opt/benchmark-metadata/grok-build-version.txt; printf 'grok-build-build-id\\t'; cat /opt/benchmark-metadata/grok-build-build-id.txt; printf 'grok-build-binary-sha256\\t'; cut -d' ' -f1 /opt/benchmark-metadata/grok-build-binary.sha256"]);
+    await artifact.writeTextExclusive('image-tool-versions.txt', `${metadata.stdout}${grokMetadata.stdout}`);
     const pid = await containerPid(container);
     network = new NetworkCapture(container, input.agent, `${artifact.directory}/network.ndjson`);
     watchdog = new IdleWatchdog(pid, input.idleTimeoutMs ?? IDLE_TIMEOUT_MS, `${artifact.directory}/resource-samples.ndjson`, async () => {

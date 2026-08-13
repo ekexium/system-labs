@@ -56,3 +56,10 @@ test('OMP OpenAI subscription classification includes observed content endpoints
     id: 'omp-gpt-5.6-sol', adapter: 'omp', model: 'openai-codex/gpt-5.6-sol', supportedThinking: ['high'],
   }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
 });
+
+test('Grok Build PackyCode classification is limited to the configured proxy domain', () => {
+  assert.deepEqual(providerSuffixes({
+    id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',
+    connectionSlug: 'packycode', supportedThinking: ['high'],
+  }), ['api.fan']);
+});

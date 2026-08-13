@@ -14,7 +14,7 @@ import { projectPath } from '../src/control/paths.js';
 
 const COMMIT = '5a4166e29d2fae21cefe645d2bd7dcf1226c9d41';
 
-test('fixed agent matrix includes the selected Maka, Prime, and OMP subjects', () => {
+test('fixed agent matrix includes the selected extension subjects', () => {
   assert.deepEqual(AGENT_IDS, [
     'codex-gpt-5.6-sol',
     'pi-gpt-5.6-sol',
@@ -26,7 +26,22 @@ test('fixed agent matrix includes the selected Maka, Prime, and OMP subjects', (
     'maka-kimi-k3',
     'prime-gpt-5.6-sol',
     'omp-gpt-5.6-sol',
+    'grok-build-grok-4.6',
   ]);
+});
+
+test('Grok Build exposes only the frozen PackyCode grok-4.6 high route', async () => {
+  const grok = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'grok-build-grok-4.6', thinking: 'high',
+  });
+  assert.equal(grok.agent.adapter, 'grok');
+  assert.equal(grok.agent.model, 'grok-4.6');
+  assert.equal(grok.agent.connectionSlug, 'packycode');
+  await assert.rejects(resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'grok-build-grok-4.6', thinking: 'max',
+  }), /no fallback is allowed/);
 });
 
 test('OMP exposes exactly GPT-5.6 Sol high without thinking fallback', async () => {

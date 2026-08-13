@@ -129,6 +129,20 @@ test("OMP, Bun, native runtime, and both final images are immutable inputs", asy
   assert.match(overlay, /^memory:\n  backend: "off"$/m);
 });
 
+test("Grok Build binary and both final images are immutable inputs", async () => {
+  const [dockerfile, versions] = await Promise.all([text("Dockerfile"), text("docker/tool-versions.env")]);
+  assert.match(dockerfile, /FROM system-base AS grok-build-runtime/);
+  assert.match(dockerfile, /GROK_BUILD_VERSION=1\.0\.3/);
+  assert.match(dockerfile, /GROK_BUILD_BUILD_ID=1a29d5bc12/);
+  assert.match(dockerfile, /GROK_BUILD_LINUX_X86_64_SHA256=2a7d46dea3fbed067e4072258b835d401e017d6848dc996279f0fb3d668a0961/);
+  assert.match(dockerfile, /https:\/\/x\.ai\/cli\/grok-\$\{GROK_BUILD_VERSION\}-linux-x86_64/);
+  assert.equal(dockerfile.match(/COPY --from=grok-build-runtime \/opt\/grok-build \/opt\/grok-build/g)?.length, 2);
+  assert.equal(dockerfile.match(/grok-build-binary\.sha256/g)?.length, 2);
+  assert.match(versions, /^GROK_BUILD_VERSION=1\.0\.3$/m);
+  assert.match(versions, /^GROK_BUILD_BUILD_ID=1a29d5bc12$/m);
+  assert.match(versions, /^GROK_BUILD_LINUX_X86_64_SHA256=2a7d46dea3fbed067e4072258b835d401e017d6848dc996279f0fb3d668a0961$/m);
+});
+
 test("final images default all package managers to offline operation", async () => {
   const dockerfile = await text("Dockerfile");
 

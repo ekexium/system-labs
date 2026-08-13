@@ -79,6 +79,23 @@ test('OMP normalization preserves root tools and native subagent lifecycle', () 
   });
 });
 
+test('Grok normalization preserves message tool blocks and native subagent lifecycle', () => {
+  const tools = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:00Z', type: 'raw_event', phase: 'main', source: 'grok',
+    event: { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'call-1', name: 'grep', input: { pattern: 'x' } }] } },
+  }));
+  const child = parseWorkerEnvelope(JSON.stringify({
+    protocolVersion: 1, timestamp: '2026-01-01T00:00:01Z', type: 'raw_event', phase: 'main', source: 'grok',
+    event: { type: 'subagent_lifecycle', status: 'completed', id: 'child-a' },
+  }));
+  assert.equal(normalizeRawEvent(tools)[0]?.type, 'tool_start');
+  assert.equal(normalizeRawEvent(tools)[0]?.toolName, 'grep');
+  assert.deepEqual(normalizeRawEvent(child)[0], {
+    timestamp: '2026-01-01T00:00:01Z', phase: 'main', source: 'grok',
+    type: 'subagent.completed', data: { type: 'subagent_lifecycle', status: 'completed', id: 'child-a' },
+  });
+});
+
 test('mock worker delivers prompts, tool events, usage, postflight, and clean termination', async () => {
   const child = spawn(process.execPath, [projectPath('src/worker/worker.mjs')], {
     env: { ...process.env, BENCH_WORKER_CONFIG: JSON.stringify({ adapter: 'mock', model: 'mock/local', thinking: 'high' }) },

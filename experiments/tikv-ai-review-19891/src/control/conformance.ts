@@ -21,6 +21,11 @@ export const CONFORMANCE_OMP_TASK_PROMPT = `Use OMP's native task tool for this 
 After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
 CONFORMANCE_MAIN_OK`;
 
+export const CONFORMANCE_GROK_SUBAGENT_PROMPT = `Use Grok Build's native subagents for this task. Start exactly two read-only explore subagents in parallel: one must inspect the current Git commit hash, and the other must inspect the current Git commit subject. Wait for both delegated results; do not perform either inspection in the main agent.
+
+After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
+CONFORMANCE_MAIN_OK`;
+
 export function isExactConformanceAnswer(answer: string, expected: string): boolean {
   return answer.trim() === expected;
 }
@@ -77,6 +82,41 @@ export function hasOmpConformanceEvidence(
       subagents.some((subagent) => subagent.status !== 'completed' || subagent.resolvedModel !== expected.model)) return false;
   const lifecycleIds = (type: string): Set<string> => new Set(events.flatMap((event) =>
     event.type === type && event.data?.id !== undefined ? [event.data.id] : []));
+  const started = lifecycleIds('subagent.started');
+  const completed = lifecycleIds('subagent.completed');
+  return ids.every((id) => started.has(id) && completed.has(id));
+}
+
+export function hasGrokConformanceEvidence(
+  events: readonly ConformanceEvent[],
+  expected: { readonly model: string; readonly thinking: string },
+): boolean {
+  const required = [
+    'get_command_or_subagent_output', 'grep', 'kill_command_or_subagent', 'list_dir',
+    'read_file', 'run_terminal_command', 'search_replace', 'spawn_subagent', 'todo_write', 'write',
+  ];
+  const forbidden = new Set([
+    'ask_user_question', 'enter_plan_mode', 'exit_plan_mode', 'image_edit', 'image_gen',
+    'image_to_video', 'monitor', 'reference_to_video', 'scheduler_create', 'scheduler_delete',
+    'scheduler_list', 'search_tool', 'use_tool', 'workflow',
+  ]);
+  const configured = events.filter((event) => event.type === 'state' && event.data?.kind === 'configured');
+  if (configured.length !== 2 || configured.some((event) => {
+    const enabled = event.data?.toolSurface?.enabled ?? [];
+    return event.data?.connectionSlug !== 'packycode' || event.data?.model !== expected.model ||
+      event.data?.thinking !== expected.thinking || event.data?.mode !== 'default-subagents' ||
+      required.some((name) => !enabled.includes(name)) || enabled.some((name) => forbidden.has(name));
+  })) return false;
+  const sessionIds = new Set(configured.flatMap((event) => event.data?.sessionId ? [event.data.sessionId] : []));
+  if (sessionIds.size !== 1) return false;
+
+  const summary = events.find((event) => event.phase === 'main' && event.type === 'state' && event.data?.kind === 'subagent_summary');
+  const children = summary?.data?.subagents ?? [];
+  const ids = children.flatMap((child) => child.id === undefined ? [] : [child.id]);
+  if ((summary?.data?.subagentCount ?? 0) !== 2 || new Set(ids).size !== 2 ||
+      children.some((child) => child.status !== 'completed' || child.resolvedModel !== expected.model)) return false;
+  const lifecycleIds = (type: string): Set<string> => new Set(events.flatMap((event) =>
+    event.phase === 'main' && event.type === type && event.data?.id !== undefined ? [event.data.id] : []));
   const started = lifecycleIds('subagent.started');
   const completed = lifecycleIds('subagent.completed');
   return ids.every((id) => started.has(id) && completed.has(id));
