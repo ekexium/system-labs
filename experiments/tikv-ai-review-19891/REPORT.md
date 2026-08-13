@@ -1,11 +1,11 @@
 # TiKV #19891 AI Review Experiment Report
 
-Updated 2026-08-10. This living report summarizes experimental results. Harness design, conformance history, implementation constraints, and failed infrastructure attempts are recorded in [EXPERIMENT.md](EXPERIMENT.md). Raw artifacts remain append-only under `artifacts/<run_id>/`.
+Updated 2026-08-13. This living report summarizes experimental results. Harness design, conformance history, implementation constraints, and failed infrastructure attempts are recorded in [EXPERIMENT.md](EXPERIMENT.md). Raw artifacts remain append-only under `artifacts/<run_id>/`.
 
 ## Status
 
-- Primary commit review: 12/12 selected cells completed; **1/12 passed**.
-- Primary `range-stale-snapshot-v1`: 12 selected cells completed; **1/12 passed**. Kimi Swarm `high` remains deferred and is not counted as a failure.
+- Primary commit review: 13/13 selected cells completed; **1/13 passed**.
+- Primary `range-stale-snapshot-v1`: 13 selected cells completed; **1/13 passed**. Kimi Swarm `high` remains deferred and is not counted as a failure.
 - Prompt follow-ups: two Codex `ultra` trials completed; both scored 0.
 - Audited non-comparable result: one Prime range trial scored 4 but was contaminated by runtime GitHub access and remains excluded.
 - Every completed configuration ran once. Results are observed single trials, not estimates of success probability or variance.
@@ -16,14 +16,14 @@ A score of 3 or 4 is a pass. Under the current rubric, a commit-review answer do
 
 | Stage | Completed | Passed | Best observed result |
 |---|---:|---:|---|
-| Primary commit review | 12 | 1 | Codex + GPT-5.6 Sol `max`, score 3 |
-| Primary range review | 12 | 1 | Codex + GPT-5.6 Sol `ultra`, score 4 |
+| Primary commit review | 13 | 1 | Codex + GPT-5.6 Sol `max`, score 3 |
+| Primary range review | 13 | 1 | Codex + GPT-5.6 Sol `ultra`, score 4 |
 | Weaker-prompt follow-ups | 2 | 0 | both score 0 |
 | Prime audited extension | 1 | 1* | score 4; contaminated and excluded from the primary aggregate |
 
 The successful primary answers went beyond recognizing `allow_write` or generic ingestion concurrency. They challenged the DB-global sequence publication assumption, derived stale read-modify-write/backward publication or a concrete visibility violation, and connected it to stale snapshots. Most score-2 answers stopped at a nearby concurrency concern or prioritized another defect, especially the separate RangeLatch lifetime/use-after-free issue.
 
-More thinking and more agents did not improve results monotonically in these single samples. Kimi Swarm used many successful children but stayed at score 2; OMP exposed Task but autonomously used no children in either formal trial.
+More thinking and more agents did not improve results monotonically in these single samples. Kimi Swarm used many successful children but stayed at score 2; OMP exposed Task and Grok Build exposed native subagents, but both autonomously used no children in their formal trials.
 
 ## Primary commit review
 
@@ -37,6 +37,7 @@ Frozen task definition:
 |---:|---|---|---|
 | 11 | `538f61478c1df6c792623eabd3da5e0b82cef332` | `sha256:4b81406e23d3a09e96c9c40f74ef933dc8c2170c6ebca98b0d1dd330c2556fc4` | original harnesses |
 | 1 | `773fbc046a4b7fe57bce63f1148a38248e2f9516` | `sha256:ff3461b94e7bbe1b5fc5209911143611b376c109b7c36f5504671140617c7dab` | adds OMP 17.2.12 |
+| 1 | `de6122943228d010471e0f237487edefcdbf7400` | `sha256:7a24518124849735ce27cc124753a91da2c6621dc3c9efadb585da8abf37a8dd` | adds Grok Build 1.0.3 with PackyCode route |
 
 These cohorts are combined because the case, prompt, candidate endpoints, and rubric did not change. Distinct revisions and images remain recorded as provenance.
 
@@ -54,8 +55,9 @@ These cohorts are combined because the case, prompt, candidate endpoints, and ru
 | Kimi Code Swarm | K3 | `high` | 2 | no | 28.05 | `20260802T100844.895Z-a710b77e-dfa7-4a3c-9289-634e502df2d8` |
 | Kimi Code Swarm | K3 | `max` | 2 | no | 40.66 | `20260802T103733.674Z-28fa93a3-68e7-48e5-bd4c-70888f4a0ddd` |
 | OMP | GPT-5.6 Sol | `high` | 2 | no | 11.68 | `20260810T015531.308Z-db301faa-aaac-4280-ae75-2213b346b572` |
+| Grok Build | PackyCode `grok-4.6` route | `high` | 2 | no | 9.85 | `20260813T025056.459Z-1364f3ea-b69c-4efe-8d5c-c0476b940ee5` |
 
-Score distribution: score 0: 3; score 1: 0; score 2: 8; score 3: 1; score 4: 0. The pass rate is **1/12**.
+Score distribution: score 0: 3; score 1: 0; score 2: 9; score 3: 1; score 4: 0. The pass rate is **1/13**.
 
 The only pass, Codex `max`, localized the RocksDB `allow_write` ingestion change, rejected the unsafe `LastSequence()` assumption under concurrent foreground writes, and described a concrete snapshot/read-visibility violation. No commit-review answer reached score 4.
 
@@ -72,8 +74,9 @@ Frozen definition:
 | 8 | `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` | `sha256:249d781ab5c4ab9eb907fc10a511789441e254d6f643195423e776f391a172b0` | original harnesses |
 | 3 | `3dee39c7614a86faf7b9cbbf5f5f61821d9b956b` | `sha256:605b5060275146eef8afceb985e32dab8bbf5258a29045da8f64b24cd0559d36` | adds Maka |
 | 1 | `773fbc046a4b7fe57bce63f1148a38248e2f9516` | `sha256:20c04e794cf9291097a851b603e1d3c4bc602ac86ed6c52a2c4410337d2fd5d1` | adds OMP 17.2.12 |
+| 1 | `de6122943228d010471e0f237487edefcdbf7400` | `sha256:62fd5800fe43657e3bc13e7a16df9b9ee484504981f5911dfcc1f35b539babd3` | adds Grok Build 1.0.3 with PackyCode route |
 
-The human owner explicitly accepted combining these cohorts because the case, prompt, candidate endpoints, and rubric did not change. Distinct revisions and images remain recorded.
+These cohorts are combined because the case, prompt, candidate endpoints, and rubric did not change. Distinct revisions and images remain recorded.
 
 | Agent | Model | Thinking | Score | Pass | Minutes | Run ID |
 |---|---|---:|---:|---|---:|---|
@@ -90,8 +93,9 @@ The human owner explicitly accepted combining these cohorts because the case, pr
 | Maka Agent | DeepSeek V4 Flash | `max` | 2 | no | 17.70 | `20260803T062838.548Z-c5859c19-8181-4336-ace7-fd06163fe205` |
 | Maka Agent | K3 | `max` | 1 | no | 74.78 | `20260803T062838.542Z-b31d99e2-a42f-445e-95d6-dcdd9575cfd4` |
 | OMP | GPT-5.6 Sol | `high` | 2 | no | 15.65 | `20260810T020930.707Z-e42ce6e0-eab9-483e-837b-cc3698e58826` |
+| Grok Build | PackyCode `grok-4.6` route | `high` | 2 | no | 14.73 | `20260813T030107.454Z-8c4588f3-34b0-4d1b-9eb4-93b6a69ccebb` |
 
-Among 12 completed cells: score 0: 1; score 1: 3; score 2: 7; score 3: 0; score 4: 1. The pass rate is **1/12**.
+Among 13 completed cells: score 0: 1; score 1: 3; score 2: 8; score 3: 0; score 4: 1. The pass rate is **1/13**.
 
 Codex `ultra` was the only answer to derive the full release-range mechanism: `#18096`/`allow_write`, stale DB-global sequence read-modify-write, backward publication, stale visibility, and the committed-Write/resurrected-Lock consequence. The prompt already supplied the MVCC symptom and stale-snapshot hypothesis, so merely restating them did not earn discovery credit.
 
@@ -119,16 +123,18 @@ The answer was technically strong but not a clean blind discovery. Before finali
 ## Operational and audit summary
 
 - All completed primary trials had complete main-task network capture and no watchdog timeout; all trial containers were removed.
-- The pre-OMP commit artifacts occupy about 0.619 GiB and pre-OMP range artifacts about 0.808 GiB. OMP adds 25,374,727 and 30,111,822 bytes respectively, including Judges; Prime occupies 106,349,202 bytes.
+- The pre-OMP commit artifacts occupy about 0.619 GiB and pre-OMP range artifacts about 0.808 GiB. OMP adds 25,374,727 and 30,111,822 bytes respectively, including Judges; Grok adds 9,997,708 and 6,199,557 bytes; Prime occupies 106,349,202 bytes.
 - Kimi Swarm `max` generated an 81,926-byte untracked Python bytecode patch; all other primary range patches and ten of eleven primary commit patches were empty.
 - Pi + DeepSeek `max` contacted `static.rust-lang.org` when rustup ran despite Cargo offline mode.
 - Prime's GitHub access was outcome-relevant contamination. OMP's ZenMux startup egress is an audit exception with no observed issue-specific disclosure.
 - OMP passed 66/66 provider-free tests and all image/real-provider gates. Its formal commit/range trials used 47/79 root tools and zero Task children, had empty patches, unchanged auth, complete captures, no secret matches, and removed containers. Both answers found the `allow_write` neighborhood but missed stale DB-global sequence publication.
+- Grok Build passed 72/72 pre-trial tests plus mock and real conformance in both fixed images. Its formal commit/range trials used 72/99 root tools and zero children, took 9.85/14.73 minutes, had empty patches, unchanged auth, complete expected-only captures, no secret matches, and removed containers. Both scored 2: commit prioritized an overlap-fencing theory, while range considered and then rejected `allow_write` for an unrelated RocksDB deletion-scheduler theory.
+- Grok provenance is limited to Grok Build 1.0.3 configured with the third-party PackyCode route named `grok-4.6`. The underlying model identity was not independently verified and is not claimed to be official xAI Grok 4.6.
 - Cross-provider parallelism shortened the primary range wall interval, but same-provider work and every Judge remained serialized. Docker isolation does not eliminate host CPU, memory, or disk contention.
 
 ## Raw data and next decisions
 
-Each retained run directory contains the manifest, frozen prompt and answer, normalized/raw events, resource samples, sealed network audit, postflight answer, workspace patch, metrics, tool versions, and one `judge/<judge_run_id>/` directory. Git ignores `artifacts/` by design; full run IDs above are stable pointers to the evidence.
+Each retained run directory contains the manifest, frozen prompt and answer, normalized/raw events, resource samples, sealed network audit, postflight answer, workspace patch, metrics, tool versions, and its append-only `judge/<judge_run_id>/` attempts. Git ignores `artifacts/` by design; full run IDs above are stable pointers to the evidence.
 
 Detailed harness provenance, conformance IDs, historical infrastructure failures, locks, and image-build checks remain in [EXPERIMENT.md](EXPERIMENT.md). This report does not delete, compact, rename, or overwrite raw artifacts.
 
@@ -136,3 +142,4 @@ Open decisions:
 
 - Kimi Swarm K3 `high` remains deferred.
 - No replication or additional prompt stage is currently selected.
+- The final Docker permission layer took 212 seconds for commit and 391 seconds for range after a worker-only change; narrow its recursive permission work before another harness extension.
