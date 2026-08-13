@@ -33,6 +33,24 @@ interface JudgeAgentState {
   systemPrompt: string;
 }
 
+export function validateJudgeAssistantText(
+  rawOutput: string | undefined,
+  messages: readonly unknown[],
+): { readonly rawOutput: string; readonly validationError?: string } {
+  if (rawOutput !== undefined && rawOutput.trim().length > 0) return { rawOutput };
+  const lastAssistant = [...messages].reverse().map((message) =>
+    typeof message === 'object' && message !== null ? message as Record<string, unknown> : undefined,
+  ).find((message) => message?.role === 'assistant');
+  const stopReason = typeof lastAssistant?.stopReason === 'string' ? lastAssistant.stopReason : '<none>';
+  const errorMessage = typeof lastAssistant?.errorMessage === 'string'
+    ? lastAssistant.errorMessage.replaceAll(/\s+/g, ' ').slice(0, 500)
+    : '<none>';
+  return {
+    rawOutput: rawOutput ?? '',
+    validationError: `Judge returned no assistant text (stopReason=${stopReason}, error=${errorMessage})`,
+  };
+}
+
 export function installExactJudgeSystemPrompt(
   agent: { readonly state: JudgeAgentState },
   systemPrompt: string,
@@ -153,17 +171,20 @@ export async function invokeFixedJudge(input: {
     });
     await session.agent.prompt(prompts.user);
 
-    const rawOutput = session.getLastAssistantText();
-    if (rawOutput === undefined || rawOutput.trim().length === 0) {
-      throw new Error('Judge returned no assistant text');
-    }
+    const assistant = validateJudgeAssistantText(
+      session.getLastAssistantText(),
+      session.agent.state.messages,
+    );
+    const rawOutput = assistant.rawOutput;
 
     let output: JudgeOutput | undefined;
-    let validationError: string | undefined;
-    try {
-      output = parseJudgeOutput(rawOutput);
-    } catch (error) {
-      validationError = error instanceof Error ? error.message : String(error);
+    let validationError = assistant.validationError;
+    if (validationError === undefined) {
+      try {
+        output = parseJudgeOutput(rawOutput);
+      } catch (error) {
+        validationError = error instanceof Error ? error.message : String(error);
+      }
     }
 
     return {

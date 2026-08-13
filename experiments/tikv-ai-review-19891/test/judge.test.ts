@@ -11,7 +11,20 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
 
-import { createJudgeResourceLoader, installExactJudgeSystemPrompt } from '../src/control/judge.js';
+import {
+  createJudgeResourceLoader,
+  installExactJudgeSystemPrompt,
+  validateJudgeAssistantText,
+} from '../src/control/judge.js';
+
+test('Judge retains terminal provider failure evidence when no assistant text exists', () => {
+  assert.deepEqual(validateJudgeAssistantText(undefined, [{
+    role: 'assistant', stopReason: 'error', errorMessage: 'usage limit reached', content: [],
+  }]), {
+    rawOutput: '',
+    validationError: 'Judge returned no assistant text (stopReason=error, error=usage limit reached)',
+  });
+});
 
 test('Judge resource loader installs the frozen prompt as an exact override', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-judge-loader-test-'));
