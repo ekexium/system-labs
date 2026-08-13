@@ -47,6 +47,8 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
   assert.match(CONFORMANCE_OMP_TASK_PROMPT, /one batch task call/);
   assert.match(CONFORMANCE_OMP_TASK_PROMPT, /exactly two read-only subagents in parallel/);
   assert.match(CONFORMANCE_GROK_SUBAGENT_PROMPT, /exactly two read-only explore subagents in parallel/);
+  assert.match(CONFORMANCE_GROK_SUBAGENT_PROMPT, /Cargo\.toml/);
+  assert.match(CONFORMANCE_GROK_SUBAGENT_PROMPT, /README\.md/);
 });
 
 test('Grok conformance requires the isolated local surface, resumed session, and two model-pinned children', () => {

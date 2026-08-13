@@ -21,7 +21,7 @@ export const CONFORMANCE_OMP_TASK_PROMPT = `Use OMP's native task tool for this 
 After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
 CONFORMANCE_MAIN_OK`;
 
-export const CONFORMANCE_GROK_SUBAGENT_PROMPT = `Use Grok Build's native subagents for this task. Start exactly two read-only explore subagents in parallel: one must inspect the current Git commit hash, and the other must inspect the current Git commit subject. Wait for both delegated results; do not perform either inspection in the main agent.
+export const CONFORMANCE_GROK_SUBAGENT_PROMPT = `Use Grok Build's native subagents for this task. Start exactly two read-only explore subagents in parallel: one must inspect the first non-empty line of Cargo.toml, and the other must inspect the first non-empty line of README.md. Wait for both delegated results; do not perform either inspection in the main agent.
 
 After both subagents complete, your entire final response must be exactly this single line, with no explanation, result summary, punctuation, code fence, or other text:
 CONFORMANCE_MAIN_OK`;
