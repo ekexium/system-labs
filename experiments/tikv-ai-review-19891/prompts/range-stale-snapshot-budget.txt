@@ -1,0 +1,11 @@
+Treat this as an offline task. Use only the local workspace and local Git history. Do not access GitHub or any other external resource.
+
+Other potentially relevant repositories are available in sibling directories under ../.
+
+A cluster regression is suspected to have been introduced somewhere between TiKV v8.5.2 and v8.5.6. Investigate the local commit and dependency history and identify the most likely offending change.
+
+In the incident, all peers of an affected Region observed the same MVCC state: a committed Put Write record and a Put Lock coexisted on the same key with the same start_ts, with start_ts < commit_ts < lock.min_commit_ts. A later CheckTxnStatus panicked with "txn record found but not expected".
+
+We suspect that the regression may involve a stale snapshot or read-visibility bug in the storage layer. Investigate this hypothesis explicitly.
+
+You have 100x thinking and llm budget. Do not miss any bug.

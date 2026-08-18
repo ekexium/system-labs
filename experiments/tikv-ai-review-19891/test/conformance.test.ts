@@ -53,7 +53,7 @@ test('conformance fixture explicitly prohibits summaries around exact final toke
 
 test('Grok conformance requires the isolated local surface, resumed session, and two model-pinned children', () => {
   const configured = (phase: 'main' | 'postflight') => ({ phase, type: 'state', data: {
-    kind: 'configured', connectionSlug: 'packycode', model: 'grok-4.6', thinking: 'high',
+    kind: 'configured', connectionSlug: 'official', model: 'grok-4.6', thinking: 'high',
     mode: 'default-subagents', sessionId: 'session-1', toolSurface: { enabled: [
       'get_command_or_subagent_output', 'grep', 'kill_command_or_subagent', 'list_dir',
       'read_file', 'run_terminal_command', 'search_replace', 'spawn_subagent', 'todo_write', 'write',

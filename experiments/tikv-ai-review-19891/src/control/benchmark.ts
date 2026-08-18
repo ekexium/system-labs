@@ -81,7 +81,7 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     id: 'grok-build-grok-4.6',
     adapter: 'grok',
     model: 'grok-4.6',
-    connectionSlug: 'packycode',
+    connectionSlug: 'official',
     supportedThinking: ['high'],
   },
 };
@@ -91,6 +91,11 @@ export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {
     id: 'commit-review-v1',
     caseId: 'commit-review',
     file: 'prompts/commit-review.txt',
+  },
+  'commit-review-budget-v1': {
+    id: 'commit-review-budget-v1',
+    caseId: 'commit-review',
+    file: 'prompts/commit-review-budget.txt',
   },
   'range-blind-v1': {
     id: 'range-blind-v1',
@@ -106,6 +111,11 @@ export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {
     id: 'range-stale-snapshot-v1',
     caseId: 'range-review',
     file: 'prompts/range-stale-snapshot.txt',
+  },
+  'range-stale-snapshot-budget-v1': {
+    id: 'range-stale-snapshot-budget-v1',
+    caseId: 'range-review',
+    file: 'prompts/range-stale-snapshot-budget.txt',
   },
 };
 

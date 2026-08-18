@@ -32,7 +32,7 @@ const EXPECTED_SUFFIXES: Readonly<Record<AgentDefinition['adapter'], readonly st
   maka: [],
   prime: [],
   omp: [],
-  grok: ['api.fan'],
+  grok: ['x.ai', 'grok.com'],
   mock: [],
 };
 
@@ -54,6 +54,11 @@ export function providerSuffixes(agent: AgentDefinition): readonly string[] {
   if (agent.adapter === 'omp') {
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];
     throw new Error(`Unknown OMP provider for network classification: ${agent.model}`);
+  }
+  if (agent.adapter === 'grok') {
+    if (agent.connectionSlug === 'official') return ['x.ai', 'grok.com'];
+    if (agent.connectionSlug === 'packycode') return ['api.fan'];
+    throw new Error(`Unknown Grok connection for network classification: ${String(agent.connectionSlug)}`);
   }
   return EXPECTED_SUFFIXES[agent.adapter];
 }

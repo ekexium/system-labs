@@ -57,7 +57,14 @@ test('OMP OpenAI subscription classification includes observed content endpoints
   }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
 });
 
-test('Grok Build PackyCode classification is limited to the configured proxy domain', () => {
+test('Grok official plan classification uses xAI domains', () => {
+  assert.deepEqual(providerSuffixes({
+    id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',
+    connectionSlug: 'official', supportedThinking: ['high'],
+  }), ['x.ai', 'grok.com']);
+});
+
+test('Grok PackyCode classification remains limited to the historical proxy domain', () => {
   assert.deepEqual(providerSuffixes({
     id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',
     connectionSlug: 'packycode', supportedThinking: ['high'],

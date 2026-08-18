@@ -52,7 +52,7 @@ const OMP_AGENT: AgentDefinition = {
 
 const GROK_AGENT: AgentDefinition = {
   id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',
-  connectionSlug: 'packycode', supportedThinking: ['high'],
+  connectionSlug: 'official', supportedThinking: ['high'],
 };
 
 function createOmpDatabase(path: string): void {
@@ -106,7 +106,20 @@ test('authentication install uses canonical provider homes and scopes permission
       'openai-codex': { type: 'oauth', access: 'prime-access', refresh: 'prime-refresh' },
     }));
     createOmpDatabase(join(fakeHome, '.omp/agent/agent.db'));
-    await writeFile(join(fakeHome, '.grok/config.toml'), `[models]\ndefault = "grok-4.6"\n\n[model]\n[model."grok-4.6"]\nmodel = "grok-4.6"\nbase_url = "https://slb-v1.api.fan/v1/"\nname = "PackyCode"\napi_backend = "responses"\ncontext_window = 500000\napi_key = "grok-secret"\n\n[model."unrelated"]\napi_key = "must-not-stage"\n`);
+    await writeFile(join(fakeHome, '.grok/auth.json'), JSON.stringify({
+      'https://auth.x.ai::test-client': {
+        key: 'grok-oidc-access',
+        auth_mode: 'oidc',
+        refresh_token: 'grok-oidc-refresh',
+        oidc_issuer: 'https://auth.x.ai',
+        oidc_client_id: 'test-client',
+      },
+      'https://other.example::ignored': {
+        key: 'must-not-stage',
+        auth_mode: 'oidc',
+        refresh_token: 'ignored-refresh',
+      },
+    }));
     await writeFile(join(fakeHome, '.kimi-code/credentials/kimi-code.json'), '{"access_token":"secret-token","refresh_token":"refresh-token","scope":"kimi-code"}\n');
     await writeFile(join(fakeHome, '.kimi-code/device_id'), 'test-device-id\n');
     await writeFile(join(fakeHome, '.config/Maka/workspaces/default/llm-connections.json'), JSON.stringify({
@@ -224,14 +237,18 @@ test('authentication install uses canonical provider homes and scopes permission
     }
     const stagedGrok = await stageAuthentication(GROK_AGENT);
     try {
-      const controlled = await readFile(join(stagedGrok.root, 'home/node/.grok/config.toml'), 'utf8');
-      assert.match(controlled, /api_key = "grok-secret"/);
-      assert.doesNotMatch(controlled, /must-not-stage/);
-      assert.equal(stagedGrok.description.refreshWriteback, 'none');
+      const stagedAuthPath = join(stagedGrok.root, 'home/node/.grok/auth.json');
+      const stagedAuth = JSON.parse(await readFile(stagedAuthPath, 'utf8')) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(stagedAuth), ['https://auth.x.ai::test-client']);
+      assert.equal(JSON.stringify(stagedAuth).includes('must-not-stage'), false);
+      assert.equal(stagedGrok.description.refreshWriteback, 'provider-entry-merge');
       assert.deepEqual(stagedGrok.environment, {
         GROK_HOME: '/home/node/.grok', GROK_DISABLE_AUTOUPDATER: '1',
         GROK_TELEMETRY_ENABLED: '0', GROK_TELEMETRY_TRACE_UPLOAD: '0', GROK_FEEDBACK_ENABLED: '0',
       });
+      const refreshedFile = join(root, 'grok-refreshed.json');
+      await writeFile(refreshedFile, await readFile(stagedAuthPath));
+      process.env.REFRESHED_FILE = refreshedFile;
       assert.equal(await stagedGrok.writeBack('trial-container'), 'unchanged');
     } finally {
       await stagedGrok.dispose();
@@ -292,7 +309,7 @@ test('authentication install uses canonical provider homes and scopes permission
       .trim()
       .split('\n')
       .map((line) => line.split('\x1f').filter(Boolean));
-    assert.equal(calls.length, 18);
+    assert.equal(calls.length, 19);
     assert.equal(calls[0]?.[0], 'cp');
     assert.deepEqual(calls[1], [
       'exec', '--user', 'node', 'trial-container',
@@ -334,16 +351,18 @@ test('authentication install uses canonical provider homes and scopes permission
     assert.equal(calls[13]?.[0], 'cp');
     assert.match(calls[13]?.[1] ?? '', /^trial-container:\/home\/node\/\.omp\//);
     assert.equal(calls[14]?.[0], 'cp');
-    assert.deepEqual(calls[15], [
+    assert.match(calls[14]?.[1] ?? '', /^trial-container:\/home\/node\/\.grok\//);
+    assert.equal(calls[15]?.[0], 'cp');
+    assert.deepEqual(calls[16], [
       'exec', '--user', 'node', 'trial-container',
       'find', '/home/node/.config/Maka', '-type', 'd', '-exec', 'chmod', '700', '{}', '+',
     ]);
-    assert.deepEqual(calls[16], [
+    assert.deepEqual(calls[17], [
       'exec', '--user', 'node', 'trial-container',
       'find', '/home/node/.config/Maka', '-type', 'f', '-exec', 'chmod', '600', '{}', '+',
     ]);
-    assert.equal(calls[17]?.[0], 'cp');
-    assert.match(calls[17]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
+    assert.equal(calls[18]?.[0], 'cp');
+    assert.match(calls[18]?.[1] ?? '', /^trial-container:\/home\/node\/\.config\/Maka\//);
   } finally {
     if (originalHome === undefined) delete process.env.HOME;
     else process.env.HOME = originalHome;

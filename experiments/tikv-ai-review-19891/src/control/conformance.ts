@@ -103,7 +103,7 @@ export function hasGrokConformanceEvidence(
   const configured = events.filter((event) => event.type === 'state' && event.data?.kind === 'configured');
   if (configured.length !== 2 || configured.some((event) => {
     const enabled = event.data?.toolSurface?.enabled ?? [];
-    return event.data?.connectionSlug !== 'packycode' || event.data?.model !== expected.model ||
+    return event.data?.connectionSlug !== 'official' || event.data?.model !== expected.model ||
       event.data?.thinking !== expected.thinking || event.data?.mode !== 'default-subagents' ||
       required.some((name) => !enabled.includes(name)) || enabled.some((name) => forbidden.has(name));
   })) return false;

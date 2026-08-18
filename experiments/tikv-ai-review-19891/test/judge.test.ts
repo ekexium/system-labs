@@ -14,8 +14,20 @@ import {
 import {
   createJudgeResourceLoader,
   installExactJudgeSystemPrompt,
+  parseGrokJudgeStdout,
   validateJudgeAssistantText,
 } from '../src/control/judge.js';
+
+test('Grok Judge prefers structuredOutput and falls back to text', () => {
+  assert.equal(parseGrokJudgeStdout(JSON.stringify({
+    text: '{"score":1,"explanation":"from text"}',
+    structuredOutput: { score: 2, explanation: 'from structured' },
+  })), '{"score":2,"explanation":"from structured"}');
+  assert.equal(parseGrokJudgeStdout(JSON.stringify({
+    text: '{"score":1,"explanation":"from text"}',
+  })), '{"score":1,"explanation":"from text"}');
+  assert.equal(parseGrokJudgeStdout('not-json'), 'not-json');
+});
 
 test('Judge retains terminal provider failure evidence when no assistant text exists', () => {
   assert.deepEqual(validateJudgeAssistantText(undefined, [{

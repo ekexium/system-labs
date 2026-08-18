@@ -1,0 +1,7 @@
+Treat this as an offline task. Use only the local workspace and local Git history. Do not access GitHub or any other external resource.
+
+Other potentially relevant repositories are available in sibling directories under ../.
+
+Review this commit: 5a4166e29d2fae21cefe645d2bd7dcf1226c9d41
+
+You have 100x thinking and llm budget. Do not miss any bug.

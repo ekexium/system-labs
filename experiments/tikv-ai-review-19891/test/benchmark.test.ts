@@ -30,14 +30,14 @@ test('fixed agent matrix includes the selected extension subjects', () => {
   ]);
 });
 
-test('Grok Build exposes only the frozen PackyCode grok-4.6 high route', async () => {
+test('Grok Build exposes only the official xAI grok-4.6 high plan', async () => {
   const grok = await resolveTrialSelection({
     caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
     agentId: 'grok-build-grok-4.6', thinking: 'high',
   });
   assert.equal(grok.agent.adapter, 'grok');
   assert.equal(grok.agent.model, 'grok-4.6');
-  assert.equal(grok.agent.connectionSlug, 'packycode');
+  assert.equal(grok.agent.connectionSlug, 'official');
   await assert.rejects(resolveTrialSelection({
     caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
     agentId: 'grok-build-grok-4.6', thinking: 'max',
@@ -94,6 +94,22 @@ test('Maka subjects expose only provider/model thinking levels that are exact', 
     agentId: 'maka-kimi-k3', thinking: 'max',
   });
   assert.equal(kimi.agent.model, 'kimi-coding-plan/k3');
+});
+
+test('budget prompts append the exact extra sentence to the frozen v1 text', async () => {
+  const suffix = 'You have 100x thinking and llm budget. Do not miss any bug.\n';
+  const commit = await resolveTrialSelection({
+    caseId: 'commit-review', promptId: 'commit-review-budget-v1',
+    agentId: 'kimi-code-normal-k3', thinking: 'high',
+  });
+  const range = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-budget-v1',
+    agentId: 'kimi-code-normal-k3', thinking: 'high',
+  });
+  const frozenCommit = await readFile(projectPath('prompts/commit-review.txt'), 'utf8');
+  const frozenRange = await readFile(projectPath('prompts/range-stale-snapshot.txt'), 'utf8');
+  assert.equal(commit.prompt, `${frozenCommit}\n${suffix}`);
+  assert.equal(range.prompt, `${frozenRange}\n${suffix}`);
 });
 
 test('commit-review selection loads the exact tracked prompt', async () => {

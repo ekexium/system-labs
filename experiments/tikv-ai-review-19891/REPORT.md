@@ -141,5 +141,5 @@ Detailed harness provenance, conformance IDs, historical infrastructure failures
 Open decisions:
 
 - Kimi Swarm K3 `high` remains deferred.
-- No replication or additional prompt stage is currently selected.
+- A 2026-08-18 budget-prompt follow-up is authorized: `commit-review-budget-v1` and `range-stale-snapshot-budget-v1` with Kimi Normal `high` and official Grok 4.6 `high`, judged by official Grok. It is not part of the primary 1/13 aggregates.
 - The final Docker permission layer took 212 seconds for commit and 391 seconds for range after a worker-only change; narrow its recursive permission work before another harness extension.

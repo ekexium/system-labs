@@ -171,7 +171,11 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
 
   if (agent.adapter === 'omp') return stageOmp(root, home, agent);
 
-  if (agent.adapter === 'grok') return stageGrok(root, home, agent);
+  if (agent.adapter === 'grok') {
+    if (agent.connectionSlug === 'official') return stageOfficialGrok(root, home, agent);
+    if (agent.connectionSlug === 'packycode') return stagePackycodeGrok(root, home, agent);
+    throw new Error(`Unsupported Grok Build connection: ${String(agent.connectionSlug)}`);
+  }
 
   if (agent.adapter === 'mock') {
     return {
@@ -264,12 +268,105 @@ function fixedGrokRoute(config: string, model: string): GrokRoute {
   return route;
 }
 
-async function stageGrok(
+export interface OfficialGrokAuthEntry {
+  readonly key: string;
+  readonly entry: JsonObject;
+  readonly accessToken: string;
+  readonly refreshToken: string;
+}
+
+export async function mergeOfficialGrokHostAuth(
+  hostPath: string,
+  original: OfficialGrokAuthEntry,
+  refreshedFile: JsonObject,
+): Promise<'unchanged' | 'updated'> {
+  const refreshed = selectOfficialGrokAuth(refreshedFile);
+  if (refreshed.key !== original.key) throw new Error('Refreshed official Grok credential key changed');
+  if (equal(original.entry, refreshed.entry)) return 'unchanged';
+  return withCredentialFileLock(hostPath, async () => {
+    const current = await readJson(hostPath);
+    const currentSelected = selectOfficialGrokAuth(current);
+    if (currentSelected.key !== original.key || !equal(currentSelected.entry, original.entry)) {
+      throw new Error('Host official Grok credential changed concurrently');
+    }
+    await replaceJson(hostPath, { ...current, [original.key]: refreshed.entry });
+    return 'updated' as const;
+  });
+}
+
+export function selectOfficialGrokAuth(hostAuth: JsonObject): OfficialGrokAuthEntry {
+  const matches = Object.entries(hostAuth).flatMap(([key, value]) => {
+    if (!key.startsWith('https://auth.x.ai::')) return [];
+    const entry = object(value, `Grok auth entry ${key}`);
+    if (entry.auth_mode !== 'oidc') return [];
+    const accessToken = entry.key;
+    const refreshToken = entry.refresh_token;
+    if (typeof accessToken !== 'string' || accessToken === '') return [];
+    if (typeof refreshToken !== 'string' || refreshToken === '') return [];
+    return [{ key, entry, accessToken, refreshToken }];
+  });
+  if (matches.length !== 1) {
+    throw new Error(`Expected exactly one official xAI OIDC Grok credential, found ${matches.length}`);
+  }
+  return matches[0] as OfficialGrokAuthEntry;
+}
+
+const GROK_ENVIRONMENT = {
+  GROK_HOME: '/home/node/.grok',
+  GROK_DISABLE_AUTOUPDATER: '1',
+  GROK_TELEMETRY_ENABLED: '0',
+  GROK_TELEMETRY_TRACE_UPLOAD: '0',
+  GROK_FEEDBACK_ENABLED: '0',
+} as const;
+
+async function writeOfficialGrokHome(directory: string, agent: AgentDefinition, selected: OfficialGrokAuthEntry): Promise<void> {
+  await mkdir(join(directory, 'sessions'), { recursive: true, mode: 0o700 });
+  await writeFile(
+    join(directory, 'auth.json'),
+    `${JSON.stringify({ [selected.key]: selected.entry }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  await writeFile(
+    join(directory, 'config.toml'),
+    `[models]\ndefault = ${JSON.stringify(agent.model)}\n`,
+    { mode: 0o600 },
+  );
+}
+
+async function stageOfficialGrok(
   root: string,
   home: string,
   agent: AgentDefinition,
 ): Promise<StagedAuthentication> {
-  if (agent.connectionSlug !== 'packycode') throw new Error(`Unsupported Grok Build connection: ${String(agent.connectionSlug)}`);
+  if (agent.model !== 'grok-4.6') throw new Error(`Unsupported official Grok model: ${agent.model}`);
+  const hostPath = join(homedir(), '.grok/auth.json');
+  const selected = selectOfficialGrokAuth(await readJson(hostPath));
+  await writeOfficialGrokHome(join(home, '.grok'), agent, selected);
+  return {
+    root,
+    secretMaterial: [selected.accessToken, selected.refreshToken],
+    environment: GROK_ENVIRONMENT,
+    description: {
+      kind: 'grok-build:official-oidc',
+      source: '~/.grok/auth.json:auth.x.ai',
+      stagedFiles: ['.grok/auth.json', '.grok/config.toml'],
+      refreshWriteback: 'provider-entry-merge',
+    },
+    install: (container) => install(root, container, '.grok'),
+    writeBack: async (container) => {
+      const path = join(root, 'refreshed-grok-auth.json');
+      await copyFromContainer(container, '/home/node/.grok/auth.json', path);
+      return mergeOfficialGrokHostAuth(hostPath, selected, await readJson(path));
+    },
+    dispose: () => rm(root, { recursive: true, force: true }),
+  };
+}
+
+async function stagePackycodeGrok(
+  root: string,
+  home: string,
+  agent: AgentDefinition,
+): Promise<StagedAuthentication> {
   const hostPath = join(homedir(), '.grok/config.toml');
   const route = fixedGrokRoute(await readFile(hostPath, 'utf8'), agent.model);
   const directory = join(home, '.grok');
@@ -280,13 +377,7 @@ async function stageGrok(
   return {
     root,
     secretMaterial: [route.apiKey],
-    environment: {
-      GROK_HOME: '/home/node/.grok',
-      GROK_DISABLE_AUTOUPDATER: '1',
-      GROK_TELEMETRY_ENABLED: '0',
-      GROK_TELEMETRY_TRACE_UPLOAD: '0',
-      GROK_FEEDBACK_ENABLED: '0',
-    },
+    environment: GROK_ENVIRONMENT,
     description: {
       kind: 'grok-build:packycode-api-key',
       source: '~/.grok/config.toml:model.grok-4.6',

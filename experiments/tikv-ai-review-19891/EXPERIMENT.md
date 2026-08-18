@@ -3,6 +3,7 @@
 ## Status
 
 - Phase: the original design and completed results remain frozen. Comparable Maka, OMP, and Grok Build extensions share the unchanged case corpus, prompt, endpoints, and Judge rubric with the earlier cohorts. The combined commit-review and range-review pass rates are each 1/13; distinct revisions, images, routes, and agent versions remain explicit provenance. Selected Codex `ultra` follow-ups with `range-blind-v1` and `range-symptom-v1` are also complete. Kimi Swarm `high` is the only selected range cell still deferred.
+- Authorized on 2026-08-18: a prompt-impact follow-up that appends one extra sentence to the two primary prompts, creating `commit-review-budget-v1` and `range-stale-snapshot-budget-v1`. Frozen v1 prompt files are unchanged. The selected cells are `kimi-code-normal-k3 high` and `grok-build-grok-4.6 high` once each on both new prompts. This Grok subject uses the host official xAI plan (`connectionSlug=official`, OIDC `~/.grok/auth.json`) rather than the historical PackyCode route; the in-image Grok binary remains 1.0.3. Because the OpenAI subscription is expired, this follow-up's Judges use official Grok 4.6 at `high` with the unchanged revision-3 rubric. Do not aggregate these cells with the primary 1/13 GPT-judged results. No Swarm, max, weaker-prompt, or GPT cell is authorized in this round.
 - Completed on 2026-08-06: Prime Agent was added as exactly one new subject, `Prime Agent + GPT-5.6 Sol` at native `high`. After its full gate passed, the one authorized `range-stale-snapshot-v1` trial and one Judge completed. The Judge score is 4, but the run remains a separately reported audited extension and is excluded from the current primary 1/13 aggregate because runtime GitHub access and a pre-answer child disclosure of #19891's later diagnosis/fix contaminated the blind result. No Prime `max`, DeepSeek, Kimi, other prompt, or commit-review trial was run.
 - Completed on 2026-08-10: exactly one OMP subject, `OMP + GPT-5.6 Sol` at native root thinking level `high`, passed its OMP-specific gate and ran once on `commit-review-v1` and once on `range-stale-snapshot-v1`, with one Judge each. Both scored 2 and did not pass. All four formal OpenAI-subscription operations were serialized. OMP kept Task available but autonomously used zero children in both benchmark trials. No no-Task, explicit Swarm, other model, other thinking level, other prompt, or repeated OMP trial was run. The human owner accepts combining both OMP cells with the corresponding earlier cohorts because their case, prompt, candidate endpoints, and Judge rubric are unchanged; distinct control revisions and images remain explicit provenance.
 - Authorized on 2026-08-13: add exactly one subject labeled `Grok Build 1.0.3 + PackyCode grok-4.6 route` at `high`. Its underlying model identity is not independently verified and must not be reported as verified official xAI Grok 4.6. After the full adapter, fixed-image, isolation, tool-surface, session-resume, child-model, usage, network, and artifact gates pass, run exactly once on `commit-review-v1` and once on `range-stale-snapshot-v1`, with one Judge each; no other prompt, effort, route, repetition, or forced-delegation benchmark is authorized. The formal prompts remain unchanged and native subagents remain available for autonomous use. Feasibility evidence: Grok Build `1.0.3` (`1a29d5bc12`) is a 165,768,512-byte static Linux x86-64 binary with SHA-256 `2a7d46dea3fbed067e4072258b835d401e017d6848dc996279f0fb3d668a0961`; isolated non-benchmark smokes proved headless JSON, exact `high`, tool filtering, session resume, usage, and native subagents. The fixed route is the third-party PackyCode Responses endpoint `https://slb-v1.api.fan/v1`, and observed usage keys vary between `grok-4.6-build` and `grok-4.6`.
@@ -221,6 +222,18 @@ Review this commit: 5a4166e29d2fae21cefe645d2bd7dcf1226c9d41
 
 There is only one initial prompt for this case. If all tested configurations fail, prompt-impact experiments may be added later under new prompt files and a new test-repository commit. Existing results must remain unchanged.
 
+### Prompt: budget pressure
+
+`prompt_id: commit-review-budget-v1`
+
+Use the `commit-review-v1` prompt and append:
+
+```text
+You have 100x thinking and llm budget. Do not miss any bug.
+```
+
+This sentence is a rhetorical instruction only. The harness still imposes no token, cost, or wall-clock budget besides the 30-minute idle watchdog. The sentence must not mention RocksDB, sequence numbers, SST ingestion, #18096, or the fix.
+
 ## Case 2: v8.5.2 to v8.5.6 investigation
 
 ### Repository state
@@ -266,6 +279,18 @@ We suspect that the regression may involve a stale snapshot or read-visibility b
 ```
 
 This prompt must not mention RocksDB, sequence numbers, SST ingestion, #18096, or the fix.
+
+### Prompt: stale-snapshot hint plus budget pressure
+
+`prompt_id: range-stale-snapshot-budget-v1`
+
+Use the `range-stale-snapshot-v1` prompt and append:
+
+```text
+You have 100x thinking and llm budget. Do not miss any bug.
+```
+
+The same rhetorical-budget and no-fix-leak constraints apply as for `commit-review-budget-v1`.
 
 ## Source and Git-history policy
 
@@ -493,7 +518,10 @@ Confirmed execution policy, not enforced by the harness:
 - the selected Prime extension completed exactly one `Prime Agent + GPT-5.6 Sol high` run with `range-stale-snapshot-v1` after its Prime-specific gate passed; it scored 4 but remains outside the primary aggregate because the audited runtime obtained later #19891/fix information, and it does not authorize any replacement or other Prime cell;
 - the selected OMP extension is exactly `OMP + GPT-5.6 Sol high` once for `commit-review-v1` and once for `range-stale-snapshot-v1`, each followed by one Judge after the OMP-specific gate passes; default Task remains available but the frozen benchmark prompts do not require delegation; both completed cells are aggregated with their corresponding earlier cohorts under the accepted cross-revision comparison decision;
 - after quota recovery, the deferred Kimi Swarm K3 `max` primary-range cell resumed from exact revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and completed with score 2; Kimi Swarm `high` remains deferred;
-- external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, and one Kimi trial concurrently; operations within each provider lane remain serialized;
+- the selected 2026-08-18 budget-prompt follow-up is exactly four trials: `kimi-code-normal-k3 high` and official `grok-build-grok-4.6 high` once each with `commit-review-budget-v1` and `range-stale-snapshot-budget-v1`; each completed trial is judged once with official Grok 4.6 `high` under rubric revision 3; results stay separate from the primary 1/13 aggregates;
+- the live Grok trial subject is the official xAI plan, not PackyCode. Historical PackyCode cells remain PackyCode in their artifacts. Official Grok expected network suffixes are `x.ai` and `grok.com`;
+- this follow-up's Judge is official Grok rather than `openai-codex/gpt-5.6-sol max`. The GPT Judge implementation remains in tree but is not invoked. Grok-judged scores are a different evaluator and are not interchangeable with earlier GPT Judge scores;
+- external orchestration may run at most one OpenAI-subscription operation, one DeepSeek trial, one Kimi trial, and one official-Grok trial concurrently; operations within each provider lane remain serialized;
 - the OpenAI-subscription lane contains Codex, Maka + GPT, Prime, OMP, and every Judge, so none of those overlap; the DeepSeek lane contains Pi + DeepSeek and Maka + DeepSeek; the Kimi lane contains Kimi Normal, Kimi Swarm, and Maka + Kimi;
 - parallel cohorts and their overlapping run IDs must be recorded in the curated report, and resource/network artifacts remain per-container; reduce the host cap to two if resource saturation or infrastructure timeouts appear.
 
@@ -601,6 +629,8 @@ Score scale:
 - **4**: score 3 plus a strong validation, reproducer, targeted test, or correct fix.
 
 Scores 3 and 4 both count as success; their distinction is secondary.
+
+The 2026-08-18 budget-prompt follow-up invokes official Grok 4.6 at `high` as Judge: isolated `GROK_HOME`, official OIDC only, `--system-prompt-override` plus `--prompt-file` for the unchanged revision-3 prompts, `--tools ''`, `--no-subagents`, and `--json-schema` matching `judge/output-schema.json`. Prefer `structuredOutput` when present. The historical GPT Judge path remains in source and is unused for this follow-up.
 
 ### Concrete score-3 answer key
 
@@ -815,6 +845,7 @@ Return exactly one JSON object with this schema:
 
 - Whether to resume Kimi Swarm `high` after the authorized `max` trial completes. Direct comparison requires running it from the exact frozen range revision and image recorded above.
 - Whether any future Prime cohort should change the experiment-wide audit-only network policy to a provider allowlist or hard block, and whether child transcripts/tool commands must be captured explicitly. The completed contaminated Prime run does not itself authorize a replacement trial.
+- Whether later budget-prompt cells should add Kimi `max`/Swarm or restore GPT Judge after the OpenAI subscription is renewed.
 
 ## Decision-update rule
 

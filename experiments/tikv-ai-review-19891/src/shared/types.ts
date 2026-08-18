@@ -2,9 +2,11 @@ export type CaseId = 'commit-review' | 'range-review';
 
 export type PromptId =
   | 'commit-review-v1'
+  | 'commit-review-budget-v1'
   | 'range-blind-v1'
   | 'range-symptom-v1'
-  | 'range-stale-snapshot-v1';
+  | 'range-stale-snapshot-v1'
+  | 'range-stale-snapshot-budget-v1';
 
 export type AgentId =
   | 'codex-gpt-5.6-sol'

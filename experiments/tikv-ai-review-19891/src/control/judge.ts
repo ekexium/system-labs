@@ -1,5 +1,5 @@
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -12,14 +12,18 @@ import {
 } from '@earendil-works/pi-coding-agent';
 
 import type { JudgeOutput } from '../shared/types.js';
+import { mergeOfficialGrokHostAuth, selectOfficialGrokAuth } from './auth.js';
 import { parseJudgeOutput, renderJudgePrompts } from './benchmark.js';
+import { projectPath } from './paths.js';
+import { runCommand } from './subprocess.js';
 
 export interface JudgeInvocationResult {
   readonly startedAt: string;
   readonly completedAt: string;
-  readonly provider: 'openai-codex';
-  readonly model: 'gpt-5.6-sol';
-  readonly thinking: 'max';
+  readonly provider: 'openai-codex' | 'xai-official';
+  readonly model: 'gpt-5.6-sol' | 'grok-4.6';
+  readonly thinking: 'max' | 'high';
+  readonly grokVersion?: string;
   readonly systemPrompt: string;
   readonly userPrompt: string;
   readonly rawOutput: string;
@@ -96,7 +100,127 @@ function toJsonSafe(value: unknown): unknown {
   ) as unknown;
 }
 
+export function parseGrokJudgeStdout(raw: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return raw;
+  const record = parsed as Record<string, unknown>;
+  if (typeof record.structuredOutput === 'object' && record.structuredOutput !== null) {
+    return JSON.stringify(record.structuredOutput);
+  }
+  if (typeof record.text === 'string' && record.text.trim() !== '') return record.text;
+  return raw;
+}
+
+function resolveHostGrokCommand(): string {
+  return process.env.GROK_COMMAND ?? join(homedir(), '.grok/bin/grok');
+}
+
 export async function invokeFixedJudge(input: {
+  readonly taskPrompt: string;
+  readonly finalAnswer: string;
+}): Promise<JudgeInvocationResult> {
+  return invokeOfficialGrokJudge(input);
+}
+
+export async function invokeOfficialGrokJudge(input: {
+  readonly taskPrompt: string;
+  readonly finalAnswer: string;
+}): Promise<JudgeInvocationResult> {
+  const startedAt = new Date().toISOString();
+  const temporaryRoot = await mkdtemp(join(tmpdir(), 'tikv-19891-judge-'));
+  const grokHome = join(temporaryRoot, 'grok');
+  const workspace = join(temporaryRoot, 'workspace');
+  const userPromptPath = join(temporaryRoot, 'user-prompt.txt');
+  const schemaPath = projectPath('judge/output-schema.json');
+  const hostAuthPath = join(homedir(), '.grok/auth.json');
+  const prompts = await renderJudgePrompts(input);
+  const hostAuth = JSON.parse(await readFile(hostAuthPath, 'utf8')) as Record<string, unknown>;
+  const selected = selectOfficialGrokAuth(hostAuth);
+  const grok = resolveHostGrokCommand();
+
+  try {
+    await Promise.all([mkdir(grokHome, { recursive: true, mode: 0o700 }), mkdir(workspace)]);
+    await writeFile(
+      join(grokHome, 'auth.json'),
+      `${JSON.stringify({ [selected.key]: selected.entry }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+    await writeFile(join(grokHome, 'config.toml'), '[models]\ndefault = "grok-4.6"\n', { mode: 0o600 });
+    await writeFile(userPromptPath, prompts.user, { mode: 0o600 });
+
+    const schema = await readFile(schemaPath, 'utf8');
+    const version = (await runCommand(grok, ['--version'])).stdout.trim();
+    const invocation = await runCommand(grok, [
+      '--prompt-file', userPromptPath,
+      '--system-prompt-override', prompts.system,
+      '--model', 'grok-4.6',
+      '--reasoning-effort', 'high',
+      '--json-schema', schema,
+      '--verbatim',
+      '--no-subagents',
+      '--disable-web-search',
+      '--no-plan',
+      '--always-approve',
+      '--no-auto-update',
+      '--tools', '',
+      '--output-format', 'json',
+    ], {
+      cwd: workspace,
+      env: {
+        ...process.env,
+        GROK_HOME: grokHome,
+        GROK_DISABLE_AUTOUPDATER: '1',
+        GROK_TELEMETRY_ENABLED: '0',
+        GROK_TELEMETRY_TRACE_UPLOAD: '0',
+        GROK_FEEDBACK_ENABLED: '0',
+      },
+    });
+
+    try {
+      await mergeOfficialGrokHostAuth(
+        hostAuthPath,
+        selected,
+        JSON.parse(await readFile(join(grokHome, 'auth.json'), 'utf8')) as Record<string, unknown>,
+      );
+    } catch {
+      // Writeback failure must not hide a completed Judge answer.
+    }
+
+    const rawOutput = parseGrokJudgeStdout(invocation.stdout);
+    const events = [JSON.parse(invocation.stdout) as unknown];
+    let output: JudgeOutput | undefined;
+    let validationError: string | undefined;
+    try {
+      output = parseJudgeOutput(rawOutput);
+    } catch (error) {
+      validationError = error instanceof Error ? error.message : String(error);
+    }
+
+    return {
+      startedAt,
+      completedAt: new Date().toISOString(),
+      provider: 'xai-official',
+      model: 'grok-4.6',
+      thinking: 'high',
+      grokVersion: version,
+      systemPrompt: prompts.system,
+      userPrompt: prompts.user,
+      rawOutput,
+      ...(output === undefined ? {} : { output }),
+      ...(validationError === undefined ? {} : { validationError }),
+      events,
+    };
+  } finally {
+    await rm(temporaryRoot, { recursive: true, force: true });
+  }
+}
+
+export async function invokeOpenAiCodexJudge(input: {
   readonly taskPrompt: string;
   readonly finalAnswer: string;
 }): Promise<JudgeInvocationResult> {

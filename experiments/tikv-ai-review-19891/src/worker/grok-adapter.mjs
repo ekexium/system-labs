@@ -67,8 +67,8 @@ export async function grokSubagentSummary(cwd, id) {
 }
 
 export function createGrokAdapter(config) {
-  if (config.connectionSlug !== 'packycode' || config.model !== 'grok-4.6' || config.thinking !== 'high') {
-    throw new Error('Grok Build supports only the frozen PackyCode grok-4.6 route at high effort');
+  if (config.connectionSlug !== 'official' || config.model !== 'grok-4.6' || config.thinking !== 'high') {
+    throw new Error('Grok Build supports only the official xAI grok-4.6 plan at high effort');
   }
   const cwd = process.env.BENCH_WORKSPACE_ROOT ? `${process.env.BENCH_WORKSPACE_ROOT}/tikv` : '/workspace/tikv';
   let sessionId;
