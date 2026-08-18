@@ -94,17 +94,16 @@ export function createGrokAdapter(config) {
         if (event.type === 'system' && event.subtype === 'init') {
           if (typeof event.session_id !== 'string' || event.session_id === '') throw new Error('Grok init omitted session_id');
           const tools = array(event.tools).filter((tool) => typeof tool === 'string');
-          const skills = array(event.skills).filter((skill) => typeof skill === 'string');
           if (event.model !== config.model || !sameStringSet(tools, EXPECTED_MODEL_TOOLS)) {
             throw new Error(`Unexpected Grok configuration: model=${String(event.model)} tools=${tools.join(',')}`);
           }
           if (array(event.mcp_servers).length !== 0) {
             throw new Error('Grok discovered MCP servers in the isolated home');
           }
-          if (sessionId === undefined) {
-            if (skills.length !== 0) throw new Error('Grok discovered skills in the isolated home before the first turn');
-            sessionId = event.session_id;
-          } else if (sessionId !== event.session_id) {
+          // Official bundled skills are native product behavior and remain
+          // available. Isolation still removes user MCP and web tools.
+          if (sessionId === undefined) sessionId = event.session_id;
+          else if (sessionId !== event.session_id) {
             throw new Error(`Grok resume changed session ${sessionId} to ${event.session_id}`);
           }
           emit('state', { phase: name, source: 'grok', data: {
