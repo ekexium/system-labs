@@ -317,10 +317,13 @@ const GROK_ENVIRONMENT = {
   GROK_TELEMETRY_ENABLED: '0',
   GROK_TELEMETRY_TRACE_UPLOAD: '0',
   GROK_FEEDBACK_ENABLED: '0',
+  GROK_CLAUDE_SKILLS_ENABLED: '0',
+  GROK_CURSOR_SKILLS_ENABLED: '0',
 } as const;
 
 async function writeOfficialGrokHome(directory: string, agent: AgentDefinition, selected: OfficialGrokAuthEntry): Promise<void> {
   await mkdir(join(directory, 'sessions'), { recursive: true, mode: 0o700 });
+  await mkdir(join(directory, 'skills'), { recursive: true, mode: 0o700 });
   await writeFile(
     join(directory, 'auth.json'),
     `${JSON.stringify({ [selected.key]: selected.entry }, null, 2)}\n`,
@@ -328,7 +331,7 @@ async function writeOfficialGrokHome(directory: string, agent: AgentDefinition, 
   );
   await writeFile(
     join(directory, 'config.toml'),
-    `[models]\ndefault = ${JSON.stringify(agent.model)}\n`,
+    `[models]\ndefault = ${JSON.stringify(agent.model)}\n\n[marketplace]\nofficial_marketplace_auto_installed = false\ndefault_skills_installs_purged = true\n`,
     { mode: 0o600 },
   );
 }

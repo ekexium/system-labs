@@ -150,7 +150,11 @@ export async function invokeOfficialGrokJudge(input: {
       `${JSON.stringify({ [selected.key]: selected.entry }, null, 2)}\n`,
       { mode: 0o600 },
     );
-    await writeFile(join(grokHome, 'config.toml'), '[models]\ndefault = "grok-4.6"\n', { mode: 0o600 });
+    await writeFile(
+      join(grokHome, 'config.toml'),
+      '[models]\ndefault = "grok-4.6"\n\n[marketplace]\nofficial_marketplace_auto_installed = false\ndefault_skills_installs_purged = true\n',
+      { mode: 0o600 },
+    );
     await writeFile(userPromptPath, prompts.user, { mode: 0o600 });
 
     const schema = await readFile(schemaPath, 'utf8');
@@ -178,6 +182,8 @@ export async function invokeOfficialGrokJudge(input: {
         GROK_TELEMETRY_ENABLED: '0',
         GROK_TELEMETRY_TRACE_UPLOAD: '0',
         GROK_FEEDBACK_ENABLED: '0',
+        GROK_CLAUDE_SKILLS_ENABLED: '0',
+        GROK_CURSOR_SKILLS_ENABLED: '0',
       },
     });
 

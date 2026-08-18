@@ -245,6 +245,7 @@ test('authentication install uses canonical provider homes and scopes permission
       assert.deepEqual(stagedGrok.environment, {
         GROK_HOME: '/home/node/.grok', GROK_DISABLE_AUTOUPDATER: '1',
         GROK_TELEMETRY_ENABLED: '0', GROK_TELEMETRY_TRACE_UPLOAD: '0', GROK_FEEDBACK_ENABLED: '0',
+        GROK_CLAUDE_SKILLS_ENABLED: '0', GROK_CURSOR_SKILLS_ENABLED: '0',
       });
       const refreshedFile = join(root, 'grok-refreshed.json');
       await writeFile(refreshedFile, await readFile(stagedAuthPath));
