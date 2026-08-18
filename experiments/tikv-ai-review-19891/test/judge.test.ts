@@ -11,12 +11,28 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
 
+import { assertJudgeableFrozenAnswer } from '../src/control/judge-artifacts.js';
 import {
   createJudgeResourceLoader,
   installExactJudgeSystemPrompt,
   parseGrokJudgeStdout,
   validateJudgeAssistantText,
 } from '../src/control/judge.js';
+
+test('Judge accepts a frozen answer even when later writeback failed', () => {
+  assert.deepEqual(assertJudgeableFrozenAnswer({
+    runId: 'run-1', kind: 'trial', status: 'failed',
+    finalAnswer: 'answer', finalAnswerFrozenAt: '2026-08-18T09:00:50.039Z',
+  }), { sourceRunStatus: 'failed', judgedDespiteFailure: true });
+  assert.throws(() => assertJudgeableFrozenAnswer({
+    runId: 'run-1', kind: 'trial', status: 'failed',
+    finalAnswer: 'answer',
+  }), /no frozen final answer/);
+  assert.throws(() => assertJudgeableFrozenAnswer({
+    runId: 'run-1', kind: 'trial', status: 'infrastructure_timeout',
+    finalAnswer: 'answer', finalAnswerFrozenAt: '2026-08-18T09:00:50.039Z',
+  }), /not a completed benchmark trial/);
+});
 
 test('Grok Judge prefers structuredOutput and falls back to text', () => {
   assert.equal(parseGrokJudgeStdout(JSON.stringify({

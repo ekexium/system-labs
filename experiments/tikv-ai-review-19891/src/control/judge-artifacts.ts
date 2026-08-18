@@ -16,6 +16,28 @@ function assertRunId(runId: string): void {
   }
 }
 
+export function assertJudgeableFrozenAnswer(input: {
+  readonly runId: string;
+  readonly kind?: string;
+  readonly status?: string;
+  readonly finalAnswer: string;
+  readonly finalAnswerFrozenAt?: string;
+}): { readonly sourceRunStatus: string; readonly judgedDespiteFailure: boolean } {
+  if (input.kind !== 'trial') {
+    throw new Error(`Run ${input.runId} is not a benchmark trial`);
+  }
+  if (input.finalAnswer.trim() === '' || typeof input.finalAnswerFrozenAt !== 'string' || input.finalAnswerFrozenAt === '') {
+    throw new Error(`Run ${input.runId} has no frozen final answer`);
+  }
+  if (input.status === 'completed') {
+    return { sourceRunStatus: input.status, judgedDespiteFailure: false };
+  }
+  if (input.status === 'failed') {
+    return { sourceRunStatus: input.status, judgedDespiteFailure: true };
+  }
+  throw new Error(`Run ${input.runId} is not a completed benchmark trial`);
+}
+
 export async function judgeRunArtifact(runId: string): Promise<{
   readonly judgeRunId: string;
   readonly score: number;
@@ -35,14 +57,20 @@ export async function judgeRunArtifact(runId: string): Promise<{
     captureExperimentGitState(),
   ]);
   const manifest = JSON.parse(manifestText) as { kind?: string };
-  const metrics = JSON.parse(metricsText) as { status?: string };
-  if (manifest.kind !== 'trial' || metrics.status !== 'completed') {
-    throw new Error(`Run ${runId} is not a completed benchmark trial`);
-  }
+  const metrics = JSON.parse(metricsText) as { status?: string; finalAnswerFrozenAt?: string };
+  const judgeable = assertJudgeableFrozenAnswer({
+    runId,
+    finalAnswer,
+    ...(manifest.kind === undefined ? {} : { kind: manifest.kind }),
+    ...(metrics.status === undefined ? {} : { status: metrics.status }),
+    ...(metrics.finalAnswerFrozenAt === undefined ? {} : { finalAnswerFrozenAt: metrics.finalAnswerFrozenAt }),
+  });
 
   const judgeRun = await createChildArtifactDirectory(sourceRun, 'judge');
   await writeArtifactJson(judgeRun, 'input.json', {
     sourceRunId: runId,
+    sourceRunStatus: judgeable.sourceRunStatus,
+    judgedDespiteFailure: judgeable.judgedDespiteFailure,
     taskPromptSha256: await sha256Text(taskPrompt),
     finalAnswerSha256: await sha256Text(finalAnswer),
   });

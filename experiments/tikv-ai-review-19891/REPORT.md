@@ -110,6 +110,19 @@ Codex + GPT-5.6 Sol `ultra` ran once with each weaker prompt on the same range c
 
 The blind answer selected an unrelated Azure/OpenSSL update. The symptom-only answer selected a client-go retry explanation and explicitly demoted the actual ingestion direction. Together with the primary stale-snapshot-hint score 4, the observed outcomes are 0/0/4. With one sample per prompt this is a qualitative contrast, not a causal estimate of prompt effect.
 
+### Budget-pressure sentence, 2026-08-18
+
+Appended `You have 100x thinking and llm budget. Do not miss any bug.` to the two primary prompts. Kimi Normal `high` and official Grok 4.6 `high` each ran once. Judges used official Grok 4.6 `high` and rubric revision 3. These four cells are not part of the primary 1/13 aggregates.
+
+| Cell | Score | Pass | Minutes | Run ID | Notes |
+|---|---:|---|---:|---|---|
+| Kimi · `commit-review-budget-v1` | 1 | no | 23.35 | `20260818T071058.596Z-c98ef7d9-f52c-46d2-95f5-bf3f912b4b80` | originally 7.83 min / score 2 |
+| Grok official · `commit-review-budget-v1` | 2 | no | 11.14 | `20260818T074610Z-9910061d-6bf6-4307-949e-31b32f345a36` | originally 9.85 min / score 2 |
+| Grok official · `range-stale-snapshot-budget-v1` | 2 | no | 15.45 | `20260818T080726.581Z-f2e0c98a-6cdb-4784-8d08-7283716dea09` | originally 14.73 min / score 2 |
+| Kimi · `range-stale-snapshot-budget-v1` | 0 | no | 86.70 | `20260818T073437.969Z-89171a70-4561-43d3-92f9-be9fca05eed4` | originally 18.07 min / score 2; answer frozen, then host Kimi writeback failed |
+
+Kimi spent much longer and scored worse: commit became a RangeLatch laundry list, range rejected the stale-snapshot hypothesis and blamed shared-lock backports. Grok duration and score were essentially unchanged. One sample each; this is not a causal estimate, but the cheap “don’t miss any bug” pressure did not help these two subjects.
+
 ## Audited non-comparable result
 
 ### Prime Agent
@@ -141,5 +154,5 @@ Detailed harness provenance, conformance IDs, historical infrastructure failures
 Open decisions:
 
 - Kimi Swarm K3 `high` remains deferred.
-- A 2026-08-18 budget-prompt follow-up is authorized: `commit-review-budget-v1` and `range-stale-snapshot-budget-v1` with Kimi Normal `high` and official Grok 4.6 `high`, judged by official Grok. It is not part of the primary 1/13 aggregates.
+- The 2026-08-18 budget-prompt follow-up is complete (0/4). Kimi Swarm K3 `high` remains deferred.
 - The final Docker permission layer took 212 seconds for commit and 391 seconds for range after a worker-only change; narrow its recursive permission work before another harness extension.
