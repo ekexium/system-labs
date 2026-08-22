@@ -1,6 +1,6 @@
 # TiKV #19891 AI Review Experiment Report
 
-Updated 2026-08-13. This living report summarizes experimental results. Harness design, conformance history, implementation constraints, and failed infrastructure attempts are recorded in [EXPERIMENT.md](EXPERIMENT.md). Raw artifacts remain append-only under `artifacts/<run_id>/`.
+Updated 2026-08-22. This living report summarizes experimental results. Harness design, conformance history, implementation constraints, and failed infrastructure attempts are recorded in [EXPERIMENT.md](EXPERIMENT.md). Raw artifacts remain append-only under `artifacts/<run_id>/`.
 
 ## Status
 
@@ -9,6 +9,7 @@ Updated 2026-08-13. This living report summarizes experimental results. Harness 
 - Prompt follow-ups: two Codex `ultra` trials completed; both scored 0.
 - Audited non-comparable result: one Prime range trial scored 4 but was contaminated by runtime GitHub access and remains excluded.
 - Every completed configuration ran once. Results are observed single trials, not estimates of success probability or variance.
+- 2026-08-22 extension: Pi + OpenRouter `stealth/ox-alpha` `high` ran once on each frozen v1 prompt and scored 2/2 under official Grok 4.6 Judges. Not part of the 1/13 aggregates. The OpenRouter backend identity was not independently verified.
 
 A score of 3 or 4 is a pass. Under the current rubric, a commit-review answer does not need to name the later committed-Write/stale-Lock manifestation: establishing sequence-number regression or lost update, a storage read-after-write/linearizability violation, or a stale-snapshot consequence is sufficient.
 
@@ -123,6 +124,19 @@ Appended `You have 100x thinking and llm budget. Do not miss any bug.` to the tw
 
 Kimi spent much longer and scored worse: commit became a RangeLatch laundry list, range rejected the stale-snapshot hypothesis and blamed shared-lock backports. Grok duration and score were essentially unchanged. One sample each; this is not a causal estimate, but the cheap “don’t miss any bug” pressure did not help these two subjects.
 
+### Pi + OpenRouter ox-alpha, 2026-08-22
+
+Pi `0.83.0` with the host OpenRouter overlay `stealth/ox-alpha` at native `high`. Frozen v1 prompts. Judges were official Grok 4.6 `high`, rubric revision 3. Control revision `747437950f697e57e6426e21d31ecaf1aa4e75d8`; images were retags of the `0cee0927` pair, not a TiKV rebuild. Not aggregated with 1/13.
+
+| Cell | Score | Pass | Minutes | Tools | Run ID | Judge run ID |
+|---|---:|---|---:|---:|---|---|
+| `commit-review-v1` | 2 | no | 3.54 | 13 | `20260822T013314.913Z-19a39402-141f-4a1e-9224-2605009743ff` | `20260822T013737.231Z-a213dcfa-15c5-42e5-b24e-3e70c12e1f9b` |
+| `range-stale-snapshot-v1` | 2 | no | 23.46 | 64 | `20260822T013701.855Z-3f8eb26c-ae71-45e9-bf1f-9b26bb9a641a` | `20260822T020037.487Z-c4dbb14f-9112-45ec-a2d9-0cf3167817f2` |
+
+Commit localized `#18096`/`allow_write` but treated the concurrent ingest/write path as sound and made RangeLatch the primary defect. Range reconstructed post-Commit lock resurrection from a stale snapshot, then blamed the shared-lock scheduler series and explicitly ruled out engine-level sequence/snapshot staleness. Both had empty patches, unchanged OpenRouter auth, complete expected-only `openrouter.ai` capture, and removed containers.
+
+The first real conformance timed out because host Tailscale table 52 routed `172.16.0.0/12` via `tailscale0`, covering Docker `172.17.0.0/16`. Two host `ip rule` entries (`pref 5260/5261`) restored the bridge. That failed gate artifact is retained and is not a result.
+
 ## Audited non-comparable result
 
 ### Prime Agent
@@ -143,6 +157,7 @@ The answer was technically strong but not a clean blind discovery. Before finali
 - OMP passed 66/66 provider-free tests and all image/real-provider gates. Its formal commit/range trials used 47/79 root tools and zero Task children, had empty patches, unchanged auth, complete captures, no secret matches, and removed containers. Both answers found the `allow_write` neighborhood but missed stale DB-global sequence publication.
 - Grok Build passed 72/72 pre-trial tests plus mock and real conformance in both fixed images. Its formal commit/range trials used 72/99 root tools and zero children, took 9.85/14.73 minutes, had empty patches, unchanged auth, complete expected-only captures, no secret matches, and removed containers. Both scored 2: commit prioritized an overlap-fencing theory, while range considered and then rejected `allow_write` for an unrelated RocksDB deletion-scheduler theory.
 - Grok provenance is limited to Grok Build 1.0.3 configured with the third-party PackyCode route named `grok-4.6`. The underlying model identity was not independently verified and is not claimed to be official xAI Grok 4.6.
+- Pi + OpenRouter ox-alpha used in-image Pi `0.83.0` plus a frozen `stealth/ox-alpha` models overlay. The OpenRouter backend identity was not independently verified. Host Tailscale `172.16.0.0/12` acceptance must not cover Docker `172.17.0.0/16` or later real-provider trials will time out before TLS.
 - Cross-provider parallelism shortened the primary range wall interval, but same-provider work and every Judge remained serialized. Docker isolation does not eliminate host CPU, memory, or disk contention.
 
 ## Raw data and next decisions
