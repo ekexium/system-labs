@@ -82,6 +82,27 @@ async function install(
   ]);
 }
 
+const PI_OPENROUTER_OX_ALPHA_MODELS = {
+  providers: {
+    openrouter: {
+      models: [
+        {
+          id: 'stealth/ox-alpha',
+          name: 'Ox Alpha',
+          api: 'openai-completions',
+          baseUrl: 'https://openrouter.ai/api/v1',
+          reasoning: true,
+          input: ['text', 'image'],
+          contextWindow: 1_048_576,
+          maxTokens: 131_072,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          compat: { supportsDeveloperRole: false, thinkingFormat: 'openrouter' },
+        },
+      ],
+    },
+  },
+} as const;
+
 export async function stageAuthentication(agent: AgentDefinition): Promise<StagedAuthentication> {
   const root = await mkdtemp(join(tmpdir(), 'tikv-19891-auth-'));
   const home = join(root, 'home/node');
@@ -98,9 +119,15 @@ export async function stageAuthentication(agent: AgentDefinition): Promise<Stage
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await writeFile(join(directory, 'auth.json'), `${JSON.stringify({ [provider]: credential }, null, 2)}\n`, { mode: 0o600 });
     await writeFile(join(directory, 'settings.json'), `${JSON.stringify({ enableInstallTelemetry: false, defaultProjectTrust: 'never' }, null, 2)}\n`, { mode: 0o600 });
+    const stagedFiles = ['.pi/agent/auth.json', '.pi/agent/settings.json'];
+    if (agent.model === 'openrouter/stealth/ox-alpha') {
+      if (provider !== 'openrouter') throw new Error(`Ox Alpha overlay requires provider openrouter, got ${provider}`);
+      await writeFile(join(directory, 'models.json'), `${JSON.stringify(PI_OPENROUTER_OX_ALPHA_MODELS, null, 2)}\n`, { mode: 0o600 });
+      stagedFiles.push('.pi/agent/models.json');
+    }
     return {
       root, secretMaterial: [credential], environment: {},
-      description: { kind: `pi:${provider}`, source: '~/.pi/agent/auth.json', stagedFiles: ['.pi/agent/auth.json', '.pi/agent/settings.json'], refreshWriteback: 'provider-entry-merge' },
+      description: { kind: `pi:${provider}`, source: '~/.pi/agent/auth.json', stagedFiles, refreshWriteback: 'provider-entry-merge' },
       install: (container) => install(root, container, '.pi'),
       writeBack: async (container) => {
         const path = join(root, 'refreshed.json');

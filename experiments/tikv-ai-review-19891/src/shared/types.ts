@@ -12,6 +12,7 @@ export type AgentId =
   | 'codex-gpt-5.6-sol'
   | 'pi-gpt-5.6-sol'
   | 'pi-deepseek-v4-flash'
+  | 'pi-openrouter-ox-alpha'
   | 'kimi-code-normal-k3'
   | 'kimi-code-swarm-k3'
   | 'maka-gpt-5.6-sol'

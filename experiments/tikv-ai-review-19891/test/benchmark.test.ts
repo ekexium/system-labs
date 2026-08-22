@@ -19,6 +19,7 @@ test('fixed agent matrix includes the selected extension subjects', () => {
     'codex-gpt-5.6-sol',
     'pi-gpt-5.6-sol',
     'pi-deepseek-v4-flash',
+    'pi-openrouter-ox-alpha',
     'kimi-code-normal-k3',
     'kimi-code-swarm-k3',
     'maka-gpt-5.6-sol',
@@ -28,6 +29,19 @@ test('fixed agent matrix includes the selected extension subjects', () => {
     'omp-gpt-5.6-sol',
     'grok-build-grok-4.6',
   ]);
+});
+
+test('Pi OpenRouter ox-alpha exposes only native high without thinking fallback', async () => {
+  const ox = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'pi-openrouter-ox-alpha', thinking: 'high',
+  });
+  assert.equal(ox.agent.adapter, 'pi');
+  assert.equal(ox.agent.model, 'openrouter/stealth/ox-alpha');
+  await assert.rejects(resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-v1',
+    agentId: 'pi-openrouter-ox-alpha', thinking: 'max',
+  }), /no fallback is allowed/);
 });
 
 test('Grok Build exposes only the official xAI grok-4.6 high plan', async () => {

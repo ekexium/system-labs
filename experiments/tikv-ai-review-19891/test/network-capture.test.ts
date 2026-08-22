@@ -57,6 +57,13 @@ test('OMP OpenAI subscription classification includes observed content endpoints
   }), ['openai.com', 'chatgpt.com', 'oaiusercontent.com']);
 });
 
+test('Pi OpenRouter ox-alpha classification uses OpenRouter domains', () => {
+  assert.deepEqual(providerSuffixes({
+    id: 'pi-openrouter-ox-alpha', adapter: 'pi', model: 'openrouter/stealth/ox-alpha',
+    supportedThinking: ['high'],
+  }), ['openrouter.ai']);
+});
+
 test('Grok official plan classification uses xAI domains', () => {
   assert.deepEqual(providerSuffixes({
     id: 'grok-build-grok-4.6', adapter: 'grok', model: 'grok-4.6',

@@ -40,6 +40,7 @@ export function providerSuffixes(agent: AgentDefinition): readonly string[] {
   if (agent.adapter === 'pi') {
     if (agent.model.startsWith('deepseek/')) return ['deepseek.com'];
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com'];
+    if (agent.model.startsWith('openrouter/')) return ['openrouter.ai'];
   }
   if (agent.adapter === 'maka') {
     if (agent.model.startsWith('openai-codex/')) return ['openai.com', 'chatgpt.com', 'oaiusercontent.com'];

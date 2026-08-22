@@ -15,6 +15,13 @@ const PI_AGENT: AgentDefinition = {
   supportedThinking: ['high', 'max'],
 };
 
+const PI_OX_ALPHA_AGENT: AgentDefinition = {
+  id: 'pi-openrouter-ox-alpha',
+  adapter: 'pi',
+  model: 'openrouter/stealth/ox-alpha',
+  supportedThinking: ['high'],
+};
+
 const KIMI_AGENT: AgentDefinition = {
   id: 'kimi-code-normal-k3',
   adapter: 'kimi-normal',
@@ -104,6 +111,7 @@ test('authentication install uses canonical provider homes and scopes permission
     await writeFile(join(fakeHome, '.pi/agent/auth.json'), JSON.stringify({
       deepseek: { key: 'secret' },
       'openai-codex': { type: 'oauth', access: 'prime-access', refresh: 'prime-refresh' },
+      openrouter: { type: 'oauth', access: 'or-access', refresh: 'or-refresh', expires: 1 },
     }));
     createOmpDatabase(join(fakeHome, '.omp/agent/agent.db'));
     await writeFile(join(fakeHome, '.grok/auth.json'), JSON.stringify({
@@ -152,9 +160,29 @@ test('authentication install uses canonical provider homes and scopes permission
 
     const staged = await stageAuthentication(PI_AGENT);
     try {
+      assert.deepEqual(staged.description.stagedFiles, ['.pi/agent/auth.json', '.pi/agent/settings.json']);
+      const piAuth = JSON.parse(await readFile(join(staged.root, 'home/node/.pi/agent/auth.json'), 'utf8')) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(piAuth), ['deepseek']);
+      await assert.rejects(readFile(join(staged.root, 'home/node/.pi/agent/models.json')));
       await staged.install('trial-container');
     } finally {
       await staged.dispose();
+    }
+    const stagedOx = await stageAuthentication(PI_OX_ALPHA_AGENT);
+    try {
+      assert.deepEqual(stagedOx.description.stagedFiles, [
+        '.pi/agent/auth.json', '.pi/agent/settings.json', '.pi/agent/models.json',
+      ]);
+      const oxAuth = JSON.parse(await readFile(join(stagedOx.root, 'home/node/.pi/agent/auth.json'), 'utf8')) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(oxAuth), ['openrouter']);
+      assert.equal(JSON.stringify(oxAuth).includes('secret'), false);
+      const models = JSON.parse(await readFile(join(stagedOx.root, 'home/node/.pi/agent/models.json'), 'utf8')) as {
+        providers: { openrouter: { models: Array<{ id: string }> } };
+      };
+      assert.deepEqual(Object.keys(models.providers), ['openrouter']);
+      assert.deepEqual(models.providers.openrouter.models.map((model) => model.id), ['stealth/ox-alpha']);
+    } finally {
+      await stagedOx.dispose();
     }
     const stagedKimi = await stageAuthentication(KIMI_AGENT);
     assert.equal(stagedKimi.description.source, '~/.kimi-code/credentials/kimi-code.json');

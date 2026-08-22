@@ -32,6 +32,12 @@ export const AGENTS: Readonly<Record<AgentId, AgentDefinition>> = {
     model: 'deepseek/deepseek-v4-flash',
     supportedThinking: ['high', 'max'],
   },
+  'pi-openrouter-ox-alpha': {
+    id: 'pi-openrouter-ox-alpha',
+    adapter: 'pi',
+    model: 'openrouter/stealth/ox-alpha',
+    supportedThinking: ['high'],
+  },
   'kimi-code-normal-k3': {
     id: 'kimi-code-normal-k3',
     adapter: 'kimi-normal',
