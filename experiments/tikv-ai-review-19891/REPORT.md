@@ -1,6 +1,6 @@
 # TiKV #19891 AI Review
 
-Updated 2026-08-22. Harness, gates, and provenance: [EXPERIMENT.md](EXPERIMENT.md). Raw runs: `artifacts/<run_id>/`.
+Updated 2026-08-26. Harness, gates, and provenance: [EXPERIMENT.md](EXPERIMENT.md). Raw runs: `artifacts/<run_id>/`.
 
 ## Conclusion
 
@@ -12,7 +12,7 @@ Passing required more than recognizing `allow_write` or ingest concurrency. The 
 
 More thinking, more agents, and native delegation did not help monotonically. Codex `high` scored 0 on the same commit that `max` passed; `ultra` then scored 2. Pi + GPT-5.6 Sol scored 0/0. Kimi Swarm used many successful children and stayed at 2. OMP and Grok Build exposed child agents and used none.
 
-Prompt content dominated extra compute. On the range corpus, Codex `ultra` scored 0 with a blind prompt, 0 with the MVCC symptom only, and 4 with the stale-snapshot hint. Appending “you have 100× budget; do not miss any bug” made Kimi worse and left official Grok unchanged (Grok-judged; not in 1/13). Pi + OpenRouter `ox-alpha` scored 2 on both frozen v1 tasks: same neighborhood, wrong root cause.
+Prompt content dominated extra compute. On the range corpus, Codex `ultra` scored 0 with a blind prompt, 0 with the MVCC symptom only, and 4 with the stale-snapshot hint. Appending “you have 100× budget; do not miss any bug” made Kimi worse and left official Grok unchanged (Grok-judged; not in 1/13). Pi + OpenRouter `ox-alpha` scored 2 on both frozen v1 tasks: same neighborhood, wrong root cause. Inlining Cursor’s thermo-nuclear *code-quality* skill (maintainability / code-judo, not the sibling correctness rubric) made official Grok and Pi DeepSeek review structure instead of the sequence race: 1 / 2 / 2 / 0.
 
 Prime Agent scored 4 on the range task, but a child fetched the later GitHub diagnosis/fix before the answer froze. That cell is excluded.
 
@@ -94,5 +94,16 @@ Kimi got longer and worse (RangeLatch list; rejected the stale-snapshot hypothes
 | range | 2 | 23.46 | `20260822T013701.855Z-3f8eb26c-ae71-45e9-bf1f-9b26bb9a641a` |
 
 Commit called `allow_write` sound; primary defect RangeLatch. Range reconstructed lock-after-commit resurrection, then blamed shared-lock and ruled out engine sequence/snapshot.
+
+**Thermo-nuclear code-quality skill** inlined into frozen v1 prompts. Official Grok 4.6 `high` and Pi + DeepSeek V4 Flash `high`, Grok Judge. Skill pin `6e3d2ea56d7d446b955eaae6ac4c8eef8bf504cf` / SHA-256 `7faca08b…e8f`.
+
+| Cell | Score | Minutes | vs original | Run ID |
+|---|---:|---:|---|---|
+| Grok commit | 1 | 5.85 | 11.14 / 2 (budget) | `20260826T065558.870Z-b4b68f23-2d14-4022-b9ec-a72448dc4298` |
+| Pi commit | 2 | 8.34 | 13.29 / 2 | `20260826T065558.857Z-46eae86b-804c-485a-8deb-950e642aac3b` |
+| Grok range | 2 | 11.43 | 15.45 / 2 (budget) | `20260826T070430.679Z-ab1d67c2-5cd4-4fb0-be7e-2ce3586ecc06` |
+| Pi range | 0 | 13.93 | 18.44 / 0 | `20260826T070430.616Z-fd0802aa-5577-4a49-87ab-a23c259875df` |
+
+Both commit answers ran the skill as written: do-not-approve, keep `allow_write`, block on RangeLatch UAF and API spaghetti. Grok range reconstructed lock-after-commit from a stale snapshot, then named RocksDB `LogAndApply` / #18967 and listed writes-during-ingest as weaker. Pi range used 123 tools and froze “Let me check if the code builds…”. The maintainability rubric pulled attention onto #18765’s neighborhood, not the sequence-publication race.
 
 **Prime + GPT-5.6 Sol `high` range:** score 4 in 15 min, then discarded as discovery — child disclosed the later #19891 diagnosis. Run `20260806T030449.069Z-32ef27f9-5463-4af2-9fe4-94c1d7476ee7`.
