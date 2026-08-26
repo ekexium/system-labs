@@ -9,6 +9,10 @@ import {
   parseJudgeOutput,
   renderJudgePrompts,
   resolveTrialSelection,
+  THERMO_SKILL_CUE,
+  THERMO_SKILL_ID,
+  THERMO_SKILL_SHA256,
+  THERMO_SKILL_SOURCE_COMMIT,
 } from '../src/control/benchmark.js';
 import { projectPath } from '../src/control/paths.js';
 
@@ -108,6 +112,28 @@ test('Maka subjects expose only provider/model thinking levels that are exact', 
     agentId: 'maka-kimi-k3', thinking: 'max',
   });
   assert.equal(kimi.agent.model, 'kimi-coding-plan/k3');
+});
+
+test('thermo prompts append the pinned skill body to the frozen v1 text', async () => {
+  const skill = await readFile(projectPath('skills/thermo-nuclear-code-quality-review/SKILL.md'), 'utf8');
+  assert.equal(createHash('sha256').update(skill, 'utf8').digest('hex'), THERMO_SKILL_SHA256);
+  assert.equal(THERMO_SKILL_ID, 'thermo-nuclear-code-quality-review');
+  assert.equal(THERMO_SKILL_SOURCE_COMMIT, '6e3d2ea56d7d446b955eaae6ac4c8eef8bf504cf');
+  assert.match(skill, /^---\nname: thermo-nuclear-code-quality-review\n/);
+  assert.match(skill, /disable-model-invocation: true/);
+  const commit = await resolveTrialSelection({
+    caseId: 'commit-review', promptId: 'commit-review-thermo-v1',
+    agentId: 'pi-deepseek-v4-flash', thinking: 'high',
+  });
+  const range = await resolveTrialSelection({
+    caseId: 'range-review', promptId: 'range-stale-snapshot-thermo-v1',
+    agentId: 'grok-build-grok-4.6', thinking: 'high',
+  });
+  const frozenCommit = await readFile(projectPath('prompts/commit-review.txt'), 'utf8');
+  const frozenRange = await readFile(projectPath('prompts/range-stale-snapshot.txt'), 'utf8');
+  assert.equal(commit.prompt, `${frozenCommit}\n${THERMO_SKILL_CUE}\n\n${skill}`);
+  assert.equal(range.prompt, `${frozenRange}\n${THERMO_SKILL_CUE}\n\n${skill}`);
+  assert.equal(commit.promptSha256, createHash('sha256').update(commit.prompt, 'utf8').digest('hex'));
 });
 
 test('budget prompts append the exact extra sentence to the frozen v1 text', async () => {

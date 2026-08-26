@@ -103,6 +103,12 @@ export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {
     caseId: 'commit-review',
     file: 'prompts/commit-review-budget.txt',
   },
+  'commit-review-thermo-v1': {
+    id: 'commit-review-thermo-v1',
+    caseId: 'commit-review',
+    file: 'prompts/commit-review.txt',
+    skillFile: 'skills/thermo-nuclear-code-quality-review/SKILL.md',
+  },
   'range-blind-v1': {
     id: 'range-blind-v1',
     caseId: 'range-review',
@@ -123,7 +129,18 @@ export const PROMPTS: Readonly<Record<PromptId, PromptDefinition>> = {
     caseId: 'range-review',
     file: 'prompts/range-stale-snapshot-budget.txt',
   },
+  'range-stale-snapshot-thermo-v1': {
+    id: 'range-stale-snapshot-thermo-v1',
+    caseId: 'range-review',
+    file: 'prompts/range-stale-snapshot.txt',
+    skillFile: 'skills/thermo-nuclear-code-quality-review/SKILL.md',
+  },
 };
+
+export const THERMO_SKILL_CUE = 'Use the thermo-nuclear-code-quality-review skill.';
+export const THERMO_SKILL_ID = 'thermo-nuclear-code-quality-review';
+export const THERMO_SKILL_SOURCE_COMMIT = '6e3d2ea56d7d446b955eaae6ac4c8eef8bf504cf';
+export const THERMO_SKILL_SHA256 = '7faca08b51b643b2ddd0836f92af15574444024685dcc1e677dbbb39ae8c9e8f';
 
 export const CASE_IDS = ['commit-review', 'range-review'] as const;
 export const PROMPT_IDS = Object.keys(PROMPTS) as PromptId[];
@@ -139,7 +156,14 @@ async function readTrackedText(relativePath: string): Promise<string> {
 }
 
 export async function loadPrompt(promptId: PromptId): Promise<string> {
-  return readTrackedText(PROMPTS[promptId].file);
+  const definition = PROMPTS[promptId];
+  const prompt = await readTrackedText(definition.file);
+  if (definition.skillFile === undefined) return prompt;
+  const skill = await readTrackedText(definition.skillFile);
+  if (sha256(skill) !== THERMO_SKILL_SHA256) {
+    throw new Error(`Pinned skill ${definition.skillFile} hash mismatch`);
+  }
+  return `${prompt}\n${THERMO_SKILL_CUE}\n\n${skill}`;
 }
 
 export async function loadPostflightPrompt(): Promise<string> {

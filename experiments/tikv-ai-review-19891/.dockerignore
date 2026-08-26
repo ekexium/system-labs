@@ -21,6 +21,7 @@ AGENTS.md
 EXPERIMENT.md
 judge/
 prompts/
+skills/
 src/control/
 test/
 artifacts/

@@ -169,7 +169,7 @@ test("the pinned Rust sysroot lock hash agrees across tracked inputs", async () 
 test("Docker build context excludes benchmark controls and answers", async () => {
   const ignore = await text(".dockerignore");
 
-  for (const excluded of ["AGENTS.md", "EXPERIMENT.md", "judge/", "prompts/", "src/control/", "test/"]) {
+  for (const excluded of ["AGENTS.md", "EXPERIMENT.md", "judge/", "prompts/", "skills/", "src/control/", "test/"]) {
     assert.match(ignore, new RegExp(`^${excluded.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}$`, "m"));
   }
 });

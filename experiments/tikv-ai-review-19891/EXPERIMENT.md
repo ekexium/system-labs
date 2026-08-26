@@ -2,6 +2,7 @@
 
 ## Status
 
+- Authorized on 2026-08-26: a skill-prompt follow-up that inlines the pinned Cursor `thermo-nuclear-code-quality-review` skill into the two primary prompts, creating `commit-review-thermo-v1` and `range-stale-snapshot-thermo-v1`. Frozen v1 prompt files are unchanged. The selected cells are official `grok-build-grok-4.6 high` and `pi-deepseek-v4-flash high` once each on both new prompts. This is the maintainability rubric the user named (`https://www.skills.sh/cursor/plugins/thermo-nuclear-code-quality-review`), not the sibling Thermos `thermo-nuclear-review` correctness/security skill. The published skill sets `disable-model-invocation: true`, so headless Grok `--single` and Pi SDK sessions cannot slash-invoke it; this follow-up therefore appends one cue sentence plus the exact pinned `SKILL.md` body rather than enabling skill discovery. The skill file is control-only and host-injected; it must not enter the trial image. After provider-free tests pass, retag the existing `74743795` images onto the new clean revision without a rebuild, then mock-conform both images. No real-provider adapter gate is required because adapters, auth, tools, and image contents are unchanged. Then run the four cells once each, with one official Grok 4.6 `high` Judge each under rubric revision 3. Do not aggregate these cells with the primary 1/13 GPT-judged results. No `max`, other agent, other prompt, native skill-dir staging, or repetition is authorized.
 - Phase: the original design and completed results remain frozen. Comparable Maka, OMP, and Grok Build extensions share the unchanged case corpus, prompt, endpoints, and Judge rubric with the earlier cohorts. The combined commit-review and range-review pass rates are each 1/13; distinct revisions, images, routes, and agent versions remain explicit provenance. Selected Codex `ultra` follow-ups with `range-blind-v1` and `range-symptom-v1` are also complete. Kimi Swarm `high` is the only selected range cell still deferred.
 - Authorized on 2026-08-22: add exactly one subject labeled `Pi + OpenRouter ox-alpha` at native `high`. The model id is the host Pi overlay `openrouter/stealth/ox-alpha`. The in-image Pi runtime remains `0.83.0`; this subject does not bump Pi and does not rebuild worker layers. After provider-free tests, both fixed-image mock conformance runs, and real OpenRouter `high` conformance on both images pass, run exactly once on `commit-review-v1` and once on `range-stale-snapshot-v1`, with one official Grok 4.6 `high` Judge each under rubric revision 3. No `max`, other OpenRouter model, other prompt, or repetition is authorized. Do not aggregate these cells with the primary 1/13 GPT-judged results. The identity of the OpenRouter `stealth/ox-alpha` backend is not independently verified.
 - Completed on 2026-08-22: at clean revision `747437950f697e57e6426e21d31ecaf1aa4e75d8`, all 79 provider-free tests passed. The revision-specific image tags were applied onto the existing `0cee0927` images without a rebuild (`commit-review` `sha256:eb86ba5954d97ab11a3cdf039cbe630043780f387fef50265e0d473dc842485c`, `range-review` `sha256:fc61bb8961c1ecf3ce2a3be859374d6b181fa5bf7948a8ded0822c4e7096a370`). Mock conformance passed in `conformance-20260822T012420.925Z-b3ca62ae-0488-404d-aea3-f51475c180d2` and `conformance-20260822T012420.899Z-e19a2f32-faf9-49cc-8259-fd3553037caa`. The first real OpenRouter attempt, `conformance-20260822T012433.895Z-9221f7ad-a0e9-4d8c-b71e-ba61092f7525`, is invalid infrastructure: host Tailscale table 52 advertised `172.16.0.0/12`, which swallowed Docker's `172.17.0.0/16`, so the container timed out before any TLS. Two host `ip rule` entries (`pref 5260/5261`, `172.17.0.0/16` lookup `main`) restored bridge routing; they are operational and not image inputs. Real conformance then passed in `conformance-20260822T013203.277Z-d6474526-9951-47f1-afd4-1a06e168cfc5` and `conformance-20260822T013240.559Z-fefdcc3e-552d-4b0c-b1bf-e3a9652ad592`. The commit trial is `20260822T013314.913Z-19a39402-141f-4a1e-9224-2605009743ff`; Judge `20260822T013737.231Z-a213dcfa-15c5-42e5-b24e-3e70c12e1f9b` scored it 2 in 3.54 minutes with 13 tools. The range trial is `20260822T013701.855Z-3f8eb26c-ae71-45e9-bf1f-9b26bb9a641a`; Judge `20260822T020037.487Z-c4dbb14f-9112-45ec-a2d9-0cf3167817f2` scored it 2 in 23.46 minutes with 64 tools. Both used frozen v1 prompts, exact `openrouter/stealth/ox-alpha` `high`, complete expected-only `openrouter.ai` capture, unchanged auth, empty patches, no timeout, and removed containers. Commit treated `allow_write` as sound and prioritized RangeLatch. Range reconstructed lock resurrection after Commit but blamed the shared-lock series and ruled out engine sequence/snapshot staleness. Neither met the case-specific score-3 boundary. These cells stay outside the primary 1/13 aggregates.
@@ -237,6 +238,26 @@ You have 100x thinking and llm budget. Do not miss any bug.
 
 This sentence is a rhetorical instruction only. The harness still imposes no token, cost, or wall-clock budget besides the 30-minute idle watchdog. The sentence must not mention RocksDB, sequence numbers, SST ingestion, #18096, or the fix.
 
+### Prompt: thermo-nuclear code-quality skill
+
+`prompt_id: commit-review-thermo-v1`
+
+Use the `commit-review-v1` prompt and append:
+
+```text
+Use the thermo-nuclear-code-quality-review skill.
+```
+
+Then append the exact pinned skill file `skills/thermo-nuclear-code-quality-review/SKILL.md`.
+
+Pin:
+
+- upstream: `https://github.com/cursor/plugins/blob/6e3d2ea56d7d446b955eaae6ac4c8eef8bf504cf/cursor-team-kit/skills/thermo-nuclear-code-quality-review/SKILL.md`
+- also listed at `https://www.skills.sh/cursor/plugins/thermo-nuclear-code-quality-review`
+- SHA-256: `7faca08b51b643b2ddd0836f92af15574444024685dcc1e677dbbb39ae8c9e8f`
+
+This is a maintainability/code-judo rubric, not a bug-finding rubric. The published skill sets `disable-model-invocation: true`; headless trials inline the body instead of relying on slash commands or skill discovery. Frozen v1 files stay unchanged. The skill must not mention RocksDB, sequence numbers, SST ingestion, #18096, or the fix, and the pinned file does not.
+
 ## Case 2: v8.5.2 to v8.5.6 investigation
 
 ### Repository state
@@ -294,6 +315,12 @@ You have 100x thinking and llm budget. Do not miss any bug.
 ```
 
 The same rhetorical-budget and no-fix-leak constraints apply as for `commit-review-budget-v1`.
+
+### Prompt: stale-snapshot hint plus thermo-nuclear code-quality skill
+
+`prompt_id: range-stale-snapshot-thermo-v1`
+
+Use the `range-stale-snapshot-v1` prompt and append the same cue sentence and pinned `SKILL.md` body as `commit-review-thermo-v1`. The same no-fix-leak constraint applies.
 
 ## Source and Git-history policy
 
@@ -415,7 +442,7 @@ The Docker build may access the network to obtain pinned inputs. Trial container
 
 ## Harness architecture
 
-- This repository is purpose-built for TiKV #19891. Do not introduce a generic benchmark/case/answer-key plugin framework. The two cases, four prompt combinations, repository endpoints, and Judge reference answer are fixed in tracked source.
+- This repository is purpose-built for TiKV #19891. Do not introduce a generic benchmark/case/answer-key plugin framework. The two cases, explicit prompt IDs, repository endpoints, and Judge reference answer are fixed in tracked source.
 - Extensibility is required only where already useful: registering another agent/model/thinking level or invoking another atomic trial.
 - Language: TypeScript/Node.js.
 - The host-side `bench` controller launches and removes Docker containers and writes artifacts.
@@ -524,6 +551,7 @@ Confirmed execution policy, not enforced by the harness:
 - after quota recovery, the deferred Kimi Swarm K3 `max` primary-range cell resumed from exact revision `f0f633d31ed8a34cabc62aee7f88d5b6ed944508` and completed with score 2; Kimi Swarm `high` remains deferred;
 - the selected 2026-08-18 budget-prompt follow-up is exactly four trials: `kimi-code-normal-k3 high` and official `grok-build-grok-4.6 high` once each with `commit-review-budget-v1` and `range-stale-snapshot-budget-v1`; each completed trial is judged once with official Grok 4.6 `high` under rubric revision 3; results stay separate from the primary 1/13 aggregates;
 - the selected 2026-08-22 OpenRouter ox-alpha extension is exactly `pi-openrouter-ox-alpha high` once for `commit-review-v1` and once for `range-stale-snapshot-v1`, each followed by one official Grok 4.6 `high` Judge; Pi remains `0.83.0`; the trial stages only the host OpenRouter credential plus a frozen `stealth/ox-alpha` models overlay; expected network suffix is `openrouter.ai`; results stay separate from the primary 1/13 aggregates;
+- the selected 2026-08-26 thermo-skill follow-up is exactly four trials: official `grok-build-grok-4.6 high` and `pi-deepseek-v4-flash high` once each with `commit-review-thermo-v1` and `range-stale-snapshot-thermo-v1`; each completed trial is judged once with official Grok 4.6 `high` under rubric revision 3; the skill is inlined in the user prompt and is not staged as a native skill directory; results stay separate from the primary 1/13 aggregates;
 - the live Grok trial subject is the official xAI plan, not PackyCode. Historical PackyCode cells remain PackyCode in their artifacts. Official Grok expected network suffixes are `x.ai` and `grok.com`. Official bundled skills are native product behavior and are allowed; user MCP and web tools remain disabled;
 - a prompt-only change must not rebuild images. Prompts are host-injected. Worker-only rebuilds must rely on BuildKit cache or `--cache-from` the previous revision images; missing intermediate cache is not a reason to treat TiKV as changed;
 - this follow-up's Judge is official Grok rather than `openai-codex/gpt-5.6-sol max`. The GPT Judge implementation remains in tree but is not invoked. Grok-judged scores are a different evaluator and are not interchangeable with earlier GPT Judge scores;
@@ -853,6 +881,7 @@ Return exactly one JSON object with this schema:
 - Whether to resume Kimi Swarm `high` after the authorized `max` trial completes. Direct comparison requires running it from the exact frozen range revision and image recorded above.
 - Whether any future Prime cohort should change the experiment-wide audit-only network policy to a provider allowlist or hard block, and whether child transcripts/tool commands must be captured explicitly. The completed contaminated Prime run does not itself authorize a replacement trial.
 - Whether later budget-prompt cells should add Kimi `max`/Swarm or restore GPT Judge after the OpenAI subscription is renewed.
+- Whether a later skill cell should use the sibling Thermos `thermo-nuclear-review` correctness/security rubric, or stage the skill as a native Grok/Pi skill directory instead of inlining the body.
 
 ## Decision-update rule
 
