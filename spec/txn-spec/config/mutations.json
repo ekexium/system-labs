@@ -1,0 +1,271 @@
+[
+  {
+    "name": "rollback_fence",
+    "file": "models/txn.qnt",
+    "module": "twoPC",
+    "invariant": "locksRespectDecisions",
+    "before": "not(s.rollback.contains((t, k))), // MUTATION: rollback fence",
+    "after": "true, // MUTATION: rollback fence"
+  },
+  {
+    "name": "durable_status",
+    "file": "models/txn.qnt",
+    "module": "twoPC",
+    "invariant": "durableStatus",
+    "before": "rollback: s.rollback.union(Set((t, p(t)))), // MUTATION: durable status",
+    "after": "rollback: s.rollback, // MUTATION: durable status"
+  },
+  {
+    "name": "prepare_barrier",
+    "file": "models/txn.qnt",
+    "module": "twoPC",
+    "invariant": "recoverable",
+    "before": "s.mode.get(t) == \"2pc\", allReplies(t), // MUTATION: prepare barrier",
+    "after": "s.mode.get(t) == \"2pc\", true, // MUTATION: prepare barrier"
+  },
+  {
+    "name": "primary_first",
+    "file": "models/txn.qnt",
+    "module": "twoPC",
+    "invariant": "justifiedCommit",
+    "before": "has(\"committed\", t, p(t), n), // MUTATION: primary first",
+    "after": "allReplies(t), // MUTATION: primary first"
+  },
+  {
+    "name": "commit_timestamp",
+    "file": "models/txn.qnt",
+    "module": "twoPC",
+    "invariant": "snapshotConsistent",
+    "before": "n >= s.locks.get(k).min, // MUTATION: commit timestamp validation",
+    "after": "true, // MUTATION: commit timestamp validation"
+  },
+  {
+    "name": "async_primary_recovery",
+    "file": "models/txn.qnt",
+    "module": "asyncCommit",
+    "invariant": "recoverable",
+    "before": "not(prepared(t, p(t)) and s.locks.get(p(t)).async) or forceSync, // MUTATION: async recovery",
+    "after": "true, // MUTATION: async recovery"
+  },
+  {
+    "name": "all_async_bounds",
+    "file": "models/txn.qnt",
+    "module": "asyncCommit",
+    "invariant": "recoverable",
+    "before": "val n = maximum(acks.map(m => m.ts)) // MUTATION: all participant bounds",
+    "after": "val n = t + 1 // MUTATION: all participant bounds"
+  },
+  {
+    "name": "secondary_fence",
+    "file": "models/txn.qnt",
+    "module": "asyncCommit",
+    "invariant": "recoverable",
+    "before": "rollback: if (r.kind == \"aborted\") s.rollback.union(Set((t, k))) else s.rollback",
+    "after": "rollback: s.rollback"
+  },
+  {
+    "name": "onepc_atomic_batch",
+    "file": "models/txn.qnt",
+    "module": "onePC",
+    "invariant": "recoverable",
+    "before": "writes: s.writes.union(participants(t).map(k => (t, k, n))), // MUTATION: 1PC atomic batch",
+    "after": "writes: s.writes.union(Set((t, p(t), n))), // MUTATION: 1PC atomic batch"
+  },
+  {
+    "name": "cleanup_owner",
+    "file": "models/txn.qnt",
+    "module": "mixedAsync",
+    "invariant": "recoverable",
+    "before": "def unlock(t, k) = if (own(t, k)) s.locks.set(k, empty) else s.locks",
+    "after": "def unlock(t, k) = s.locks.set(k, empty)"
+  },
+  {
+    "name": "read_barrier",
+    "file": "models/contracts.qnt",
+    "module": "readBarrier",
+    "invariant": "readSafety",
+    "before": "s.stage != 1 and s.stage != 2, // MUTATION: timestamp/lock critical section",
+    "after": "true, // MUTATION: timestamp/lock critical section"
+  },
+  {
+    "name": "lock_handoff",
+    "file": "models/contracts.qnt",
+    "module": "readBarrier",
+    "invariant": "handoff",
+    "before": "s.stage == 4, // MUTATION: memory-to-disk handoff",
+    "after": "s.stage == 3 or s.stage == 4, // MUTATION: memory-to-disk handoff"
+  },
+  {
+    "name": "pessimistic_epoch",
+    "file": "models/contracts.qnt",
+    "module": "pessimisticEpoch",
+    "invariant": "safety",
+    "before": "s.fu <= n, // MUTATION: delayed pessimistic rollback",
+    "after": "true, // MUTATION: delayed pessimistic rollback"
+  },
+  {
+    "name": "expected_for_update",
+    "file": "models/contracts.qnt",
+    "module": "pessimisticEpoch",
+    "invariant": "safety",
+    "before": "s.fu == s.expected, // MUTATION: expected_for_update_ts",
+    "after": "true, // MUTATION: expected_for_update_ts",
+    "source": "https://github.com/tikv/tikv/issues/14311",
+    "kind": "historical"
+  },
+  {
+    "name": "frozen_primary",
+    "file": "models/contracts.qnt",
+    "module": "primarySwitch",
+    "invariant": "safety",
+    "before": "s.primary == 1, not(s.prewritten), // MUTATION: primary freezes at prewrite",
+    "after": "s.primary == 1, true, // MUTATION: primary freezes at prewrite"
+  },
+  {
+    "name": "old_primary_authority",
+    "file": "models/contracts.qnt",
+    "module": "primarySwitch",
+    "invariant": "safety",
+    "before": "aborted: s.aborted }, // MUTATION: old primary authority",
+    "after": "aborted: true }, // MUTATION: old primary authority"
+  },
+  {
+    "name": "flush_generation",
+    "file": "models/contracts.qnt",
+    "module": "pipeline",
+    "invariant": "safety",
+    "before": "n >= s.stored, // MUTATION: generation fence",
+    "after": "true, // MUTATION: generation fence"
+  },
+  {
+    "name": "flush_barrier",
+    "file": "models/contracts.qnt",
+    "module": "pipeline",
+    "invariant": "safety",
+    "before": "s.active == 0 and s.acked.contains(s.buffered), // MUTATION: final flush barrier",
+    "after": "true, // MUTATION: final flush barrier"
+  },
+  {
+    "name": "write_conflict",
+    "file": "models/txn.qnt",
+    "module": "conflict2PC",
+    "invariant": "writeConflict",
+    "before": "else latest(k) <= t,",
+    "after": "else true,"
+  },
+  {
+    "name": "tikv_9884_retry_reply",
+    "kind": "historical",
+    "source": "https://github.com/tikv/tikv/pull/9884",
+    "file": "models/txn.qnt",
+    "module": "historicalFallback",
+    "invariant": "recoverable",
+    "before": "val n = if (s.locks.get(k).async) s.locks.get(k).min else 0 // HISTORY: tikv-9884",
+    "after": "val n = s.locks.get(k).min // HISTORY: tikv-9884 (old behavior)"
+  },
+  {
+    "name": "all_secondary_reports",
+    "file": "models/txn.qnt",
+    "module": "asyncThreeKeys",
+    "invariant": "recoverable",
+    "before": "val rs = participants(t).exclude(Set(p(t))).map(k => s.reports.get((t, k)))",
+    "after": "val rs = Set(s.reports.get((t, maximum(participants(t).exclude(Set(p(t)))))))"
+  },
+  {
+    "name": "fault_durable_writes",
+    "file": "models/faults.qnt",
+    "module": "faultOnePC",
+    "invariant": "safety",
+    "before": "core::s' = if (actor == \"storage\") { ...core::s, maxRead: KEY_DOMAIN.mapBy(_ => 0) } // MUTATION: durable storage survives crash",
+    "after": "core::s' = if (actor == \"storage\") { ...core::s, maxRead: KEY_DOMAIN.mapBy(_ => 0), writes: Set() } // MUTATION: durable storage survives crash"
+  },
+  {
+    "name": "fault_restart_max_ts",
+    "file": "models/faults.qnt",
+    "module": "faultStorage",
+    "invariant": "safety",
+    "before": "core::s' = { ...core::s, maxRead: KEY_DOMAIN.mapBy(k => core::max2(core::s.maxRead.get(k), core::s.clock)) }, // MUTATION: synchronize max timestamp",
+    "after": "core::s' = { ...core::s, maxRead: KEY_DOMAIN.mapBy(_ => 0) }, // MUTATION: synchronize max timestamp"
+  },
+  {
+    "name": "snapshot_future_version",
+    "file": "models/snapshots.qnt",
+    "instance_file": "cases/snapshots.qnt",
+    "module": "snapshotOnePC",
+    "invariant": "snapshotValues",
+    "before": "else visibleAt(k, ts)",
+    "after": "else visibleAt(k, MAX_TS)"
+  },
+  {
+    "name": "premature_commit_ok",
+    "file": "models/snapshots.qnt",
+    "instance_file": "cases/snapshots.qnt",
+    "module": "snapshot2PC",
+    "invariant": "successfulCommit",
+    "before": "n > 0, has(\"committed\", t, PRIMARY.get(t), n) or",
+    "after": "n > 0, s.candidate.get(t) == n or has(\"committed\", t, PRIMARY.get(t), n) or"
+  },
+  {
+    "name": "fresh_snapshot_uses_old_tso",
+    "file": "models/snapshots.qnt",
+    "instance_file": "cases/snapshots.qnt",
+    "module": "snapshotOnePC",
+    "invariant": "acquiredAfterSuccess",
+    "before": "n > s.clock, n <= MAX_TS",
+    "after": "n > 0, n <= MAX_TS"
+  },
+  {
+    "name": "ignore_own_buffer",
+    "file": "models/snapshots.qnt",
+    "instance_file": "cases/snapshots.qnt",
+    "module": "snapshotOnePC",
+    "invariant": "snapshotValues",
+    "before": "value: if (own) r else visibleAt(k, ts)",
+    "after": "value: visibleAt(k, ts)"
+  },
+  {
+    "name": "ignore_client_commit_floor",
+    "file": "models/txn.qnt",
+    "instance_file": "cases/snapshots.qnt",
+    "module": "snapshotAsync",
+    "invariant": "commitAfterSnapshots",
+    "before": "def prewriteStateWithMin(t, k, requestedAsync, requestMin) = {\n    val n = max2(minTs(t, k), requestMin)",
+    "after": "def prewriteStateWithMin(t, k, requestedAsync, requestMin) = {\n    val n = minTs(t, k)"
+  },
+  {
+    "name": "candidate_removes_foreign_lock",
+    "file": "models/txn.qnt",
+    "instance_file": "cases/prewrite_operations.qnt",
+    "module": "prewriteOwnershipInvariant",
+    "invariant": "foreignLockPreserved",
+    "before": "locks: unlock(t, k), wire: s.wire.union(Set(r))",
+    "after": "locks: s.locks.set(k, empty), wire: s.wire.union(Set(r))"
+  },
+  {
+    "name": "candidate_recomputes_terminal_reply",
+    "file": "models/txn.qnt",
+    "instance_file": "cases/prewrite_recovery.qnt",
+    "module": "prewriteFaultCandidate",
+    "invariant": "safety",
+    "before": "if (requestedAsync) c else 0)",
+    "after": "if (requestedAsync) max2(c, n) else 0)"
+  },
+  {
+    "name": "candidate_leaves_owned_bad_lock",
+    "file": "models/prewrite_contract.qnt",
+    "instance_file": "models/prewrite_contract.qnt",
+    "module": "prewriteCandidateRepair",
+    "invariant": "responseRepairsLock",
+    "before": "else if (knownCommitted) s' = { ...s, lockMin: 0, reply: s.committed }",
+    "after": "else if (knownCommitted) s' = { ...s, reply: s.committed }"
+  },
+  {
+    "name": "candidate_acknowledges_rollback",
+    "file": "models/txn.qnt",
+    "instance_file": "cases/prewrite_operations.qnt",
+    "module": "prewriteOwnershipInvariant",
+    "invariant": "outcomeReplyCorrect",
+    "before": "val r = ev(\"rejected\", t, k, 0)",
+    "after": "val r = ev(\"syncAck\", t, k, 0)"
+  }
+]

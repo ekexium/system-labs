@@ -1,0 +1,15 @@
+{
+  "name": "tidb-txn-spec",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "check": "python3 -m tools.check",
+    "check:models": "python3 -m tools.check --models",
+    "trace": "python3 -m tools.traces",
+    "explore": "python3 -m tools.explore",
+    "sources": "python3 -m tools.maintain"
+  },
+  "devDependencies": {
+    "@informalsystems/quint": "0.32.0"
+  }
+}

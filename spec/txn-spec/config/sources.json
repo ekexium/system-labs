@@ -1,0 +1,1085 @@
+{
+  "schema": 1,
+  "model_scope": "KV transaction protocol with RPC/crash and snapshot histories; SQL and consensus/storage internals remain contracts. The current post-commit prewrite contract has a recorded implementation gap.",
+  "runtime": {
+    "tikv_version": "v8.5.8",
+    "tikv_commit": "a1fdd6a59bb9c8a282c15677e1894501a52425cf",
+    "client_go_commit": "f7a805b640fed900247fec2f95cee1971b78da21",
+    "note": "Default TiKV runtime remains the pinned v8.5.8 release. Current source HEAD execution uses an explicitly recorded custom binary; a source pin alone is not binary execution evidence."
+  },
+  "repos": {
+    "tikv": {
+      "github": "tikv/tikv",
+      "commit": "3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+      "watch": [
+        "src/storage/txn",
+        "src/storage/mvcc",
+        "components/concurrency_manager/src"
+      ],
+      "inventory": {
+        "src/storage/txn/scheduler.rs": {
+          "file": "eb12a98ec7cdc9eb3e922bd86eef2cc3cf3f46e7785414f93059351ac4ceadb0",
+          "production": "5b8619a545ad04e7bd0108e6284d58552e58de1b195f97f23c43d086241275d3"
+        },
+        "src/storage/txn/latch.rs": {
+          "file": "9c2f2fc6e0ac71ee473a5756af0ce1835dffc85435a3761c2c9075b6709873d4",
+          "production": "34d0090ed9c780c08dca018383e71e0b20d2b20613f783edf4d8f8e535d7287a"
+        },
+        "src/storage/txn/task.rs": {
+          "file": "4622760d08ee5e086924dcaaee0677601cdccd52f95248ebd932be75b9387616",
+          "production": "93269d3a73ac01b19042ab997d6de3102b3c0a1a2a28ff34f15ce852a36c7959"
+        },
+        "src/storage/txn/store.rs": {
+          "file": "035926d5631658ac6f116c5b7173418a43fb313707bd24cfc54f4e75dfb5e119",
+          "production": "ed9c62c20822e4e092bba1d31adc3b70ea8171918fd368f3d8a0039f61d0b553"
+        },
+        "src/storage/txn/txn_status_cache.rs": {
+          "file": "6e235d68f72d4abf971ab33d65ca669cb8491ea20330cbb8c2202c7e287118d0",
+          "production": "bc5212b941b6b3ad40f6f4a91413bdd4aa43a8a85daf45554d7407e62244371f"
+        },
+        "src/storage/txn/mod.rs": {
+          "file": "fadb49e1af4b6479c76e4b2cd99819a38d34716e60df9dc98dced66aab9d77fb",
+          "production": "fadb49e1af4b6479c76e4b2cd99819a38d34716e60df9dc98dced66aab9d77fb"
+        },
+        "src/storage/txn/tracker.rs": {
+          "file": "ce21ac47c114d72e9da103408f7632dcf2bb48e9813c6bb4a3c42ec6d89de089",
+          "production": "07f555a32b49e895c25fff2658c2dc062f62f874b03d906f103bd5e73c73c27b"
+        },
+        "src/storage/txn/sched_pool.rs": {
+          "file": "64572a37331b44bab1f6f1f6bb5391da1f011b4dd8dedf4ec0e7c26dd323b572",
+          "production": "7c3a2c9dba197613a9bbaf1e80cbae4750a230cc93a9e5d4f806a5190d521181"
+        },
+        "src/storage/txn/flow_controller/tablet_flow_controller.rs": {
+          "file": "2393edef8d55a3cac2bd796c49fdaa5535148849a7c6604213c0653ac207d428",
+          "production": "78e0823f570d6d32862f47f21a01d546ead80f6c89b8a3623b7069b51a7dc453"
+        },
+        "src/storage/txn/flow_controller/singleton_flow_controller.rs": {
+          "file": "61d45c6d411f007ac3aa84c9d2ae24c72234c4a44ddc762d102f173f123e5253",
+          "production": "61d45c6d411f007ac3aa84c9d2ae24c72234c4a44ddc762d102f173f123e5253"
+        },
+        "src/storage/txn/flow_controller/mod.rs": {
+          "file": "ec1f02e8de424c7fdaec82dca0b0dc6cd7b9560dbd0047b9139d59f84bf7c591",
+          "production": "ec1f02e8de424c7fdaec82dca0b0dc6cd7b9560dbd0047b9139d59f84bf7c591"
+        },
+        "src/storage/txn/commands/resolve_lock_lite.rs": {
+          "file": "ac70905fe06829540d91634d2942bbd1639e2588d14ad6ff56d93045960ab943",
+          "production": "ac70905fe06829540d91634d2942bbd1639e2588d14ad6ff56d93045960ab943"
+        },
+        "src/storage/txn/commands/acquire_pessimistic_lock_resumed.rs": {
+          "file": "dcc4e54a89e65c9785a16ec0bc6dbea9bbfdfe81a78534144c7d1705c24ac448",
+          "production": "027f11f6e97bad22ea8f4b221cdb60a6cc7092d8827f240abe24bfa4d8b81498"
+        },
+        "src/storage/txn/commands/resolve_lock_readphase.rs": {
+          "file": "90118daaafceec50b0c23a0d6ea11a6b2f553a07c86bf078a5254f6edf1f4dc3",
+          "production": "9b039c385ca864d8e7819c9e0e473f9044cd81de5aeebcb7b507c687f390570c"
+        },
+        "src/storage/txn/commands/compare_and_swap.rs": {
+          "file": "67f21e75c3473c4e8c6935c701710520c1c5e9ccb2b7e991ecdc36635ec7f4a2",
+          "production": "96db0449d5ceed28561e53a82c15a02671a667af45a0a489e87f16dc19cd172c"
+        },
+        "src/storage/txn/commands/mvcc_by_start_ts.rs": {
+          "file": "954f8b88504b7836280f35143273430b4908806df67eceab0268bc570e6dd69e",
+          "production": "954f8b88504b7836280f35143273430b4908806df67eceab0268bc570e6dd69e"
+        },
+        "src/storage/txn/commands/macros.rs": {
+          "file": "246c40cca81d672f6d125a5da48009a7626c191e5713cc109112e1fd6ec42486",
+          "production": "246c40cca81d672f6d125a5da48009a7626c191e5713cc109112e1fd6ec42486"
+        },
+        "src/storage/txn/commands/cleanup.rs": {
+          "file": "69bbf8f21faf63eaa014bc15bb5b8f882e24ff251fdda03fcfe43fa141343592",
+          "production": "69bbf8f21faf63eaa014bc15bb5b8f882e24ff251fdda03fcfe43fa141343592"
+        },
+        "src/storage/txn/commands/prewrite.rs": {
+          "file": "ab66b705ebae3a50a887a0d20447fdf062f5545782dfb22bbfe3fe612060e53a",
+          "production": "5d340b435e64b04e1492aa3d15914c656201e60893d14b2f5678a9cc39451e08"
+        },
+        "src/storage/txn/commands/rollback.rs": {
+          "file": "bd6376e213f47243cf94233faf3d0c768c69479c97f8e8a12c10d3b94203dfb9",
+          "production": "6ed9f25681a0baaa69aaa8df6f4ccca28cbfa455ad239015c9908ffc52ee186f"
+        },
+        "src/storage/txn/commands/atomic_store.rs": {
+          "file": "97a912af65f8460df9d452822b4188ea31f935f01af6e2218f8ea91421ece182",
+          "production": "034f12ebe94254fbba5f5f828f87c3ad4dc8baf58877e04fc99769aac98012d1"
+        },
+        "src/storage/txn/commands/flashback_to_version.rs": {
+          "file": "4053f6a7cd4a6a0bf1400d39e0db066b7012172a01c7eb0948bd3a3e078a118d",
+          "production": "4053f6a7cd4a6a0bf1400d39e0db066b7012172a01c7eb0948bd3a3e078a118d"
+        },
+        "src/storage/txn/commands/mvcc_by_key.rs": {
+          "file": "7319cdb4ac0f2a254b6213367f2dcfe3fd6ad69bff8a6d1f78e8c213cbdd30bb",
+          "production": "7319cdb4ac0f2a254b6213367f2dcfe3fd6ad69bff8a6d1f78e8c213cbdd30bb"
+        },
+        "src/storage/txn/commands/resolve_lock.rs": {
+          "file": "b6557115cae0c7ac32957b5c048f92e7e03e0e7e8f6ac796f59081d13b43e5ad",
+          "production": "a86eacd7be66a3e57f66e890ebb996b256b232f20f2016b732bdc98503f43569"
+        },
+        "src/storage/txn/commands/pause.rs": {
+          "file": "4dd862b1b7718f5132209d0fdf8f17274f75650c2763f6b2704f007f01dda251",
+          "production": "4dd862b1b7718f5132209d0fdf8f17274f75650c2763f6b2704f007f01dda251"
+        },
+        "src/storage/txn/commands/flashback_to_version_read_phase.rs": {
+          "file": "6ae3288a218526cc49d4ecfd70d19fc870df191faef4464d1a905f244f01821c",
+          "production": "6ae3288a218526cc49d4ecfd70d19fc870df191faef4464d1a905f244f01821c"
+        },
+        "src/storage/txn/commands/flush.rs": {
+          "file": "a24bb436a406b8bd2ea5a442ba8c3cc863bd92299937a475e0da724325e85719",
+          "production": "09970cab3297ff30a9b0a3045581baeb5a52c330306cbb974afef980fd770a78"
+        },
+        "src/storage/txn/commands/txn_heart_beat.rs": {
+          "file": "5a85dcfacb6b2e0433672ac67f4a9bc8d3c21bfcda8f3c80b3ab33bd78feefc6",
+          "production": "cecdcdbb6ae64d043228216e5e17fb4bbe2cb42f349672386560a19de73f808e"
+        },
+        "src/storage/txn/commands/pessimistic_rollback_read_phase.rs": {
+          "file": "2ed36434d2ce39828b94732824baea8ca14c28a1f7957c1c63753b266da9d4e7",
+          "production": "66b88dee7b20f773afb0fbc0091a3555f33f024010592ac710bdb36766a00be5"
+        },
+        "src/storage/txn/commands/commit.rs": {
+          "file": "b39fcb9b386baced8a10d56bef34b6690a4a95fc56e945a8cf6553ae17327d5e",
+          "production": "b39fcb9b386baced8a10d56bef34b6690a4a95fc56e945a8cf6553ae17327d5e"
+        },
+        "src/storage/txn/commands/mod.rs": {
+          "file": "9bb7bd1e9fdf74d987a4d820e3b133166e385dcf5603c78fe2b26dc430300a5f",
+          "production": "9bb7bd1e9fdf74d987a4d820e3b133166e385dcf5603c78fe2b26dc430300a5f"
+        },
+        "src/storage/txn/commands/acquire_pessimistic_lock.rs": {
+          "file": "4bcbadbbd8cc91fac3a9643aca415911a66d4f183195218b46b3a53ea1f46c53",
+          "production": "6a49cbeacbc7fb2a4cc4b0d91f69b4fe7a829946f4945335030c81c111f58c54"
+        },
+        "src/storage/txn/commands/pessimistic_rollback.rs": {
+          "file": "9aaca9b656ab1688a9a464d7ce8c167a411515405ef5a174d6a192733c2d0070",
+          "production": "8d48d027af0e4220c916819649f188bd3ca42deba2f28de40ab279e379fef239"
+        },
+        "src/storage/txn/commands/check_secondary_locks.rs": {
+          "file": "ac70edce2752f6ab756d426d8540efb1d5d206fa329b3017f02c3e699320e67b",
+          "production": "5f105770fa1b13c610c0c6b82fdab76c3984b9b47a3bbe2be0c3aa16195b62bb"
+        },
+        "src/storage/txn/commands/check_txn_status.rs": {
+          "file": "e2b02771a2e6c9f179a25cb156807a693240562fdadbde89584cc421449a9ecc",
+          "production": "1a849f58361e067dc344c3eec431e82f8c8c89ef2bab922b2889915ca20114d7"
+        },
+        "src/storage/txn/actions/common.rs": {
+          "file": "59f39e4263efe55012e70a40a2f4539ddf88386eaeed8016684ed694b7f0abea",
+          "production": "59f39e4263efe55012e70a40a2f4539ddf88386eaeed8016684ed694b7f0abea"
+        },
+        "src/storage/txn/actions/cleanup.rs": {
+          "file": "e4d8ad4f96d05babc897c11c45b9da3822677bd77d7b9035f8ce2285a8e56fb0",
+          "production": "e4d8ad4f96d05babc897c11c45b9da3822677bd77d7b9035f8ce2285a8e56fb0"
+        },
+        "src/storage/txn/actions/check_data_constraint.rs": {
+          "file": "a766f57666b7b26198e77466d7742380de13107d5adfa3f5e40add1a798458fa",
+          "production": "9f9fb0c6ba3f9f84f8200432428630dadcfa11d8fbed33c45481cfcc0f7a2bda"
+        },
+        "src/storage/txn/actions/prewrite.rs": {
+          "file": "878fb1548969642513608ce7de56817b94f1dea5b5ac7404511cb8dfffcd58fc",
+          "production": "878fb1548969642513608ce7de56817b94f1dea5b5ac7404511cb8dfffcd58fc"
+        },
+        "src/storage/txn/actions/flashback_to_version.rs": {
+          "file": "26f56bc7b6b0cc61de8d24970ade37e902d456bf090bc7a6657762ba1fc1c944",
+          "production": "2aee8a13ec045aa6d602fd6df6e9501eca76347fc49da0dc777d6c0cccdf5489"
+        },
+        "src/storage/txn/actions/gc.rs": {
+          "file": "42929575e7f7c99fa8f41c70f481d4230256f64d5883c442175a2f4037f28821",
+          "production": "42929575e7f7c99fa8f41c70f481d4230256f64d5883c442175a2f4037f28821"
+        },
+        "src/storage/txn/actions/commit.rs": {
+          "file": "3146c3b09d98065857a1ab4b990a5e17f3f9d0645e11fac25ad0d0c05996d796",
+          "production": "3146c3b09d98065857a1ab4b990a5e17f3f9d0645e11fac25ad0d0c05996d796"
+        },
+        "src/storage/txn/actions/mod.rs": {
+          "file": "db66ca3b46e74b27922da4a6b6ef6c835d13258cd4c0a5fc2dc902fc18aa41a1",
+          "production": "db66ca3b46e74b27922da4a6b6ef6c835d13258cd4c0a5fc2dc902fc18aa41a1"
+        },
+        "src/storage/txn/actions/acquire_pessimistic_lock.rs": {
+          "file": "09aa7f520bed375985a2f7351e852327fa55428c43c7eb6f77a72fc2329354e4",
+          "production": "09aa7f520bed375985a2f7351e852327fa55428c43c7eb6f77a72fc2329354e4"
+        },
+        "src/storage/txn/actions/tests.rs": {
+          "file": "b7319b49c32a06d15c6e1f8aa343d5e2bb27cd3bc6c5d2ebd76edef8cf85a70a",
+          "production": "b7319b49c32a06d15c6e1f8aa343d5e2bb27cd3bc6c5d2ebd76edef8cf85a70a"
+        },
+        "src/storage/txn/actions/mvcc.rs": {
+          "file": "5528a4b9b257e81b79e82bee4d346818504607e86c58e0c3743edcb0d20f557f",
+          "production": "5528a4b9b257e81b79e82bee4d346818504607e86c58e0c3743edcb0d20f557f"
+        },
+        "src/storage/txn/actions/check_txn_status.rs": {
+          "file": "6cfe5df65e6b39898849634d3ec2a16c9ea1806aad5f61aa1db1370a738ebc38",
+          "production": "6cfe5df65e6b39898849634d3ec2a16c9ea1806aad5f61aa1db1370a738ebc38"
+        },
+        "src/storage/mvcc/mvcc_read_tracker.rs": {
+          "file": "f85b4a7d148a0161fcdfd3778328d01e5f00b76083580a36644845065a027f4a",
+          "production": "edeb96a26e8fa4881ff466ad129e8ac31fe52d3594b6a91684c2b89259edaff5"
+        },
+        "src/storage/mvcc/metrics.rs": {
+          "file": "62e9e84104ad15d2969df1d17d72e308f0f7acdbdc38346b98eed4645210fd6b",
+          "production": "62e9e84104ad15d2969df1d17d72e308f0f7acdbdc38346b98eed4645210fd6b"
+        },
+        "src/storage/mvcc/consistency_check.rs": {
+          "file": "e179ab0a4c8b4434a28a5d8b414e4f7c8e9b0fbe1135d69ce34a45698626b9e7",
+          "production": "ce016f3d1460f9ec0c602fab02c2eb5932166b3cf797e807393f5bbc52a5f62d"
+        },
+        "src/storage/mvcc/txn.rs": {
+          "file": "e3095c4e3c9e42b09be7168b9c9f594ddb812e4283c745857f1bd70cfea146c4",
+          "production": "e3095c4e3c9e42b09be7168b9c9f594ddb812e4283c745857f1bd70cfea146c4"
+        },
+        "src/storage/mvcc/mod.rs": {
+          "file": "fe1f8ed9feec04eaea791fdb23cfcaf174b12029e611848fd4b686b3a554ffb7",
+          "production": "fe1f8ed9feec04eaea791fdb23cfcaf174b12029e611848fd4b686b3a554ffb7"
+        },
+        "src/storage/mvcc/reader/reader.rs": {
+          "file": "8fa5691b73e5929037d539d49e07ddbaf75fdd256d67c74daf1938d9a414ad49",
+          "production": "6da39efebe05c78c512d589cf4c0ab7531f09be41e5001292f7350b9ace287d4"
+        },
+        "src/storage/mvcc/reader/point_getter.rs": {
+          "file": "60c72a9e18381ada8e41691d77dd8d60fe01f4dec0001a09512aa4bd2ffccbd5",
+          "production": "ee8ff6463558d6c53e04351be5fca739f03dd2db57ef5c906a3a65af02f850d6"
+        },
+        "src/storage/mvcc/reader/mod.rs": {
+          "file": "7a0a075ca3c17af585018bf2b7d76bed2a3d13603b02214afdc5ac268b738b18",
+          "production": "7a0a075ca3c17af585018bf2b7d76bed2a3d13603b02214afdc5ac268b738b18"
+        },
+        "src/storage/mvcc/reader/scanner/backward.rs": {
+          "file": "12012997dbf64ba833b9958f0a44bad1d811e3ef967e087ff952ff5771fc231a",
+          "production": "5219fc2d8aa54663678903d5bdc29b10d28ee4cbf6259edb72f13e3fc89b016b"
+        },
+        "src/storage/mvcc/reader/scanner/mod.rs": {
+          "file": "e45d1279fe681ff5ee687418ec3cf04d013c19b2e66d19ee2fea914be0ca056c",
+          "production": "20efcee61d4af50a0f5d405c582807b7af05d35a144708cc143620ebed89a1e4"
+        },
+        "src/storage/mvcc/reader/scanner/forward.rs": {
+          "file": "1973d6f8c8be23efd80c0c349d1462eb05c8107934feebed0ca4ccc64bbfbcf4",
+          "production": "1973d6f8c8be23efd80c0c349d1462eb05c8107934feebed0ca4ccc64bbfbcf4"
+        },
+        "components/concurrency_manager/src/lib.rs": {
+          "file": "ab1f7d8ec62536eb85aaf23c77be90213346cf5054fbd5bf8b7ce7c71e0c8457",
+          "production": "9454c5e36ee7de47dc03afa7c38018c6b0bcce50ebd0177f2bc6d96a31cb96b4"
+        },
+        "components/concurrency_manager/src/lock_table.rs": {
+          "file": "71a207231c972dc0ec3c529c0d8998c319c9528ce8452243f7f0d1761343a55f",
+          "production": "71a207231c972dc0ec3c529c0d8998c319c9528ce8452243f7f0d1761343a55f"
+        },
+        "components/concurrency_manager/src/key_handle.rs": {
+          "file": "cc06ee1d8a0b89d7035d894a81d8ae858d148280bc1921c4d0e89331fa5feaa1",
+          "production": "702294f123e6672c24901ad1d3079aca67b12e77ac739d419a268c095edbf727"
+        }
+      }
+    },
+    "client-go": {
+      "github": "tikv/client-go",
+      "commit": "f7a805b640fed900247fec2f95cee1971b78da21",
+      "watch": [
+        "txnkv/transaction",
+        "txnkv/txnlock",
+        "txnkv/txnsnapshot",
+        "internal/unionstore/pipelined_memdb.go",
+        "tikv/kv.go",
+        "internal/unionstore/union_store.go"
+      ],
+      "inventory": {
+        "txnkv/transaction/test_util.go": {
+          "file": "0450b9604a0a5c1bcf91aa6f6fcc7e3dd7af6a1605e332f505c04c6000bf188b",
+          "production": "0450b9604a0a5c1bcf91aa6f6fcc7e3dd7af6a1605e332f505c04c6000bf188b"
+        },
+        "txnkv/transaction/pipelined_flush.go": {
+          "file": "1877c4732c9ed55d4ef90d8202e790447b56a1e9a2e823bb0fcc8bc97e2c55c4",
+          "production": "1877c4732c9ed55d4ef90d8202e790447b56a1e9a2e823bb0fcc8bc97e2c55c4"
+        },
+        "txnkv/transaction/txn.go": {
+          "file": "1d7fa4d98aa3539f75ba7f0525e09ba9d7bec4e0a33024d0f4fb99c038a6fe97",
+          "production": "1d7fa4d98aa3539f75ba7f0525e09ba9d7bec4e0a33024d0f4fb99c038a6fe97"
+        },
+        "txnkv/transaction/test_probe.go": {
+          "file": "4d2e9c7c7aca9845080a2ee1394f6620196fa7e7950dd6671fea6136ade31730",
+          "production": "4d2e9c7c7aca9845080a2ee1394f6620196fa7e7950dd6671fea6136ade31730"
+        },
+        "txnkv/transaction/2pc.go": {
+          "file": "bab514fb1e829f882dd1288fdbc51978e8844e272fd82e4c24ba2709ae8613e2",
+          "production": "bab514fb1e829f882dd1288fdbc51978e8844e272fd82e4c24ba2709ae8613e2"
+        },
+        "txnkv/transaction/batch_getter.go": {
+          "file": "725b5da6c76b464c4f8e3298e48f29ebe4a4683fb8c4ee97c2e339e482b5331d",
+          "production": "725b5da6c76b464c4f8e3298e48f29ebe4a4683fb8c4ee97c2e339e482b5331d"
+        },
+        "txnkv/transaction/txn_file.go": {
+          "file": "894637946615fc26b67b3c830cf98ec98c9c2bbafb3c5cd764796e215876f427",
+          "production": "894637946615fc26b67b3c830cf98ec98c9c2bbafb3c5cd764796e215876f427"
+        },
+        "txnkv/transaction/binlog.go": {
+          "file": "15a85c13386e9b44ce8c0a98b77a980bc65f05fc2d783e9720919322f6c5d244",
+          "production": "15a85c13386e9b44ce8c0a98b77a980bc65f05fc2d783e9720919322f6c5d244"
+        },
+        "txnkv/transaction/commit.go": {
+          "file": "b0c450c67c3ea188dd729414b8776ed5afc35bf08a9f632d91f8b559ea5a7751",
+          "production": "b0c450c67c3ea188dd729414b8776ed5afc35bf08a9f632d91f8b559ea5a7751"
+        },
+        "txnkv/transaction/prewrite.go": {
+          "file": "62adff44f3979f87dfbfdb9c97d79c3b1038b6321056c1c120f2c29536aeda8a",
+          "production": "62adff44f3979f87dfbfdb9c97d79c3b1038b6321056c1c120f2c29536aeda8a"
+        },
+        "txnkv/transaction/pessimistic.go": {
+          "file": "566b3c5c6d1871422e07ecf94e82c0fff40e530da1251d43bc1b896e8a7f1f67",
+          "production": "566b3c5c6d1871422e07ecf94e82c0fff40e530da1251d43bc1b896e8a7f1f67"
+        },
+        "txnkv/transaction/cleanup.go": {
+          "file": "0f57850bec99a537057bcbda9d17f099ea898e87d16040a95c443289e9087886",
+          "production": "0f57850bec99a537057bcbda9d17f099ea898e87d16040a95c443289e9087886"
+        },
+        "txnkv/txnlock/test_probe.go": {
+          "file": "380a38d0f35589f567edd2a052d702aa7d9b3b498618f919cc8f8e46844c354d",
+          "production": "380a38d0f35589f567edd2a052d702aa7d9b3b498618f919cc8f8e46844c354d"
+        },
+        "txnkv/txnlock/lock_resolver.go": {
+          "file": "b5205d9d0f77e8cc95543e8e93b25e09fe27a41e10322ca78468caa18c0f766d",
+          "production": "b5205d9d0f77e8cc95543e8e93b25e09fe27a41e10322ca78468caa18c0f766d"
+        },
+        "txnkv/txnlock/lock.go": {
+          "file": "4157ffa6a50f11540424c847e57f2922a4b112829e493a71f769f55697734694",
+          "production": "4157ffa6a50f11540424c847e57f2922a4b112829e493a71f769f55697734694"
+        },
+        "txnkv/txnsnapshot/client_helper.go": {
+          "file": "1c8fe55bca147827b9f1f0ae9c2f07480029657cfcb2a3350c925b288c4b04e6",
+          "production": "1c8fe55bca147827b9f1f0ae9c2f07480029657cfcb2a3350c925b288c4b04e6"
+        },
+        "txnkv/txnsnapshot/scan.go": {
+          "file": "624db2aaeff610817fcea812a2bb9a9f35b0fa383d93dea4702210f783bbb698",
+          "production": "624db2aaeff610817fcea812a2bb9a9f35b0fa383d93dea4702210f783bbb698"
+        },
+        "txnkv/txnsnapshot/test_probe.go": {
+          "file": "d130a33d8d18dc3cf4d2b7e85f5578dc67df787ce0a4aa4d48935f379d01fc17",
+          "production": "d130a33d8d18dc3cf4d2b7e85f5578dc67df787ce0a4aa4d48935f379d01fc17"
+        },
+        "txnkv/txnsnapshot/snapshot.go": {
+          "file": "3f3caf729ad10c45c49ffb2e5508c46ae77a459937981c9d0bb33fc283ecebe3",
+          "production": "3f3caf729ad10c45c49ffb2e5508c46ae77a459937981c9d0bb33fc283ecebe3"
+        },
+        "txnkv/txnsnapshot/snapshot_async.go": {
+          "file": "5f087424e88b0adc7f3a28accce7650ecfbe3f15e0115ef599c2dce71d611a4a",
+          "production": "5f087424e88b0adc7f3a28accce7650ecfbe3f15e0115ef599c2dce71d611a4a"
+        },
+        "internal/unionstore/pipelined_memdb.go": {
+          "file": "40d904f96787afd52637b8db958496ed5ac0ba189ff436f828073e7a6740a11d",
+          "production": "40d904f96787afd52637b8db958496ed5ac0ba189ff436f828073e7a6740a11d"
+        },
+        "tikv/kv.go": {
+          "file": "800341f8c68f23332860bc5e705a7ce6d2458378fb4fda5decd863bfec16eb14",
+          "production": "800341f8c68f23332860bc5e705a7ce6d2458378fb4fda5decd863bfec16eb14"
+        },
+        "internal/unionstore/union_store.go": {
+          "file": "bfb19c10cd8e78bfa69c884383c016d6c89ef2ba1f5ae05e10c24ea9b6387d19",
+          "production": "bfb19c10cd8e78bfa69c884383c016d6c89ef2ba1f5ae05e10c24ea9b6387d19"
+        }
+      }
+    }
+  },
+  "anchors": [
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/prewrite.rs",
+      "symbols": [
+        "prewrite",
+        "check_for_newer_version",
+        "check_lock",
+        "async_commit_timestamps"
+      ],
+      "actions": [
+        "prewrite",
+        "prewriteSync",
+        "retryPrewrite",
+        "onePC",
+        "retryReply",
+        "prewriteRequest",
+        "retryReplyForRequest",
+        "faults.applyPrewrite",
+        "prewritePostCommit.prewrite",
+        "prewriteOperation",
+        "prewriteOperationWithPolicy",
+        "prewriteRequestWithMin",
+        "prewriteAdmission.evaluate"
+      ],
+      "properties": [
+        "locksRespectDecisions",
+        "recoverable",
+        "snapshotConsistent",
+        "prewritePostCommit.noResurrectedLock",
+        "prewritePostCommit.lockAcceptsCommit",
+        "prewritePostCommit.stableReply",
+        "prewriteAdmission.responseCorrect",
+        "prewriteAdmission.storageSafety"
+      ],
+      "obligation": "Rollback/write-conflict checks; expected_for_update_ts; choose and publish async min_commit_ts under the key guard. Duplicate prewrite replies use the persisted async flag (TiKV #9884). Optimistic conflict rejects commit_ts > start_ts, not equality. Current initial SKIP requests can bypass the durable check after cache loss; prewriteCurrent records that gap, while CHECK_DURABLE in prewriteCandidate is only a proposed local protection. Candidate spec: exact durable (start_ts,key) terminal lookup precedes existing-lock/new-lock handling; terminal replies preserve request mode and original commit_ts; cleanup is same-owner only. This candidate is not the current TiKV source behavior. Local admission contract additionally distinguishes snapshot Constraint from SKIP retry for_update checks, Put/Insert and prior Put/Delete. It uses frozen, no-target-lock fixtures and checked terminal retries; no arbitrary SQL key-role or GC/overlap equivalence is claimed."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/commands/prewrite.rs",
+      "symbols": [
+        "prewrite",
+        "one_pc_commit",
+        "fallback_1pc_locks",
+        "process_write",
+        "check_max_ts_synced"
+      ],
+      "actions": [
+        "onePC",
+        "fallback",
+        "splitFallback",
+        "faults.applyOnePC",
+        "faults.applyPrewrite",
+        "faults.ready",
+        "prewritePostCommit.prewrite"
+      ],
+      "properties": [
+        "recoverable",
+        "consistentTimestamp",
+        "prewritePostCommit.noResurrectedLock",
+        "prewritePostCommit.stableReply"
+      ],
+      "obligation": "Whole Region batch is atomic; timestamp/eligibility failure falls back without partially committing. Cache hits upgrade initial pessimistic prewrites to retry. Async/1PC requests require max_ts synchronization; ordinary commands need not wait. Durable commit lookup after an error or narrow max_commit_ts is not an unconditional post-commit fence."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/commit.rs",
+      "symbols": [
+        "commit",
+        "handle_lock_not_found"
+      ],
+      "actions": [
+        "commit",
+        "rejectExpired",
+        "commitRequest",
+        "faults.applyCommit",
+        "snapshots.applyCommit"
+      ],
+      "properties": [
+        "consistentTimestamp",
+        "snapshotConsistent",
+        "justifiedCommit"
+      ],
+      "obligation": "Commit accepts matching locks and valid timestamps; duplicates use durable records. The wrapper invokes the same local storage rule only when a real modeled request is delivered."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/check_txn_status.rs",
+      "symbols": [
+        "check_txn_status",
+        "check_txn_status_missing_lock"
+      ],
+      "actions": [
+        "abortPrimary",
+        "queryCommitted",
+        "pushMin",
+        "abortPrimaryRequest",
+        "pushMinRequest",
+        "primaryEvidence",
+        "faults.applyPrimary"
+      ],
+      "properties": [
+        "durableStatus",
+        "recoverable",
+        "snapshotConsistent"
+      ],
+      "obligation": "Async primary requires recovery; missing primary needs fence; ordinary primary may push min_commit_ts. Request-local forceSync is independent of the server reading coordinator knowledge; returned primary evidence may become stale before the resolver receives it."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/cleanup.rs",
+      "symbols": [
+        "cleanup",
+        "rollback_lock"
+      ],
+      "actions": [
+        "rollback",
+        "abortPrimary",
+        "rollbackRequest",
+        "faults.applyRollback"
+      ],
+      "properties": [
+        "atomicOutcome",
+        "locksRespectDecisions"
+      ],
+      "obligation": "Cleanup preserves another transaction lock and never undoes a committed record."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/commands/check_secondary_locks.rs",
+      "symbols": [
+        "check_status_from_lock",
+        "check_determined_txn_status",
+        "process_write"
+      ],
+      "actions": [
+        "checkSecondary",
+        "recoverAsync",
+        "secondaryEvidence",
+        "checkSecondaryRequest",
+        "faults.applySecondary"
+      ],
+      "properties": [
+        "recoverable",
+        "atomicOutcome"
+      ],
+      "obligation": "Missing or pessimistic secondary is rolled back durably; present non-async prewrite triggers resolver fallback. The storage effect is separate from receiving the report; one Region batch may stop when it finds a committed or aborted key."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/commands/pessimistic_rollback.rs",
+      "symbols": [
+        "process_write"
+      ],
+      "actions": [
+        "pessimisticEpoch.deliverUnlock",
+        "primarySwitch.resolveOld"
+      ],
+      "properties": [
+        "pessimisticEpoch.safety",
+        "primarySwitch.safety"
+      ],
+      "obligation": "A delayed rollback can remove only its own pessimistic lock with a sufficiently old for_update_ts."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/acquire_pessimistic_lock.rs",
+      "symbols": [
+        "acquire_pessimistic_lock"
+      ],
+      "actions": [
+        "acquire",
+        "pessimisticEpoch.reacquire"
+      ],
+      "properties": [
+        "pessimisticEpoch.safety"
+      ],
+      "obligation": "Force lock with conflict may hold a new lock even when the result is a conflict; stale callers must not convert it."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/commands/flush.rs",
+      "symbols": [
+        "process_write"
+      ],
+      "actions": [
+        "pipeline.deliver"
+      ],
+      "properties": [
+        "pipeline.safety"
+      ],
+      "obligation": "Generation ordering and rollback fence apply to delayed Flush RPCs."
+    },
+    {
+      "repo": "tikv",
+      "path": "components/concurrency_manager/src/lib.rs",
+      "symbols": [
+        "update_max_ts",
+        "read_key_check",
+        "lock_key"
+      ],
+      "actions": [
+        "readBarrier.announce",
+        "readBarrier.chooseTs",
+        "readBarrier.publish",
+        "announceReadAt",
+        "faults.publishRead",
+        "faults.synchronizeStorage",
+        "snapshots.announce"
+      ],
+      "properties": [
+        "readBarrier.readSafety",
+        "snapshotConsistent",
+        "snapshots.snapshotValues"
+      ],
+      "obligation": "A snapshot publishes its timestamp before checking locks; the writer serializes timestamp choice and lock visibility. max_ts is volatile; synchronization monotonically restores timestamp knowledge before async/1PC prewrite. This mapping does not verify PD/Raft internals."
+    },
+    {
+      "repo": "tikv",
+      "path": "components/concurrency_manager/src/key_handle.rs",
+      "symbols": [
+        "with_lock"
+      ],
+      "actions": [
+        "readBarrier.chooseTs",
+        "readBarrier.publish",
+        "readBarrier.release"
+      ],
+      "properties": [
+        "readBarrier.handoff"
+      ],
+      "obligation": "The key mutex and guard keep the in-memory lock visible until the durable lock replaces it."
+    },
+    {
+      "repo": "tikv",
+      "path": "components/concurrency_manager/src/lock_table.rs",
+      "symbols": [
+        "check_key"
+      ],
+      "actions": [
+        "readBarrier.inspect"
+      ],
+      "properties": [
+        "readBarrier.readSafety"
+      ],
+      "obligation": "Readers must observe the published in-memory lock."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/mvcc/reader/point_getter.rs",
+      "symbols": [
+        "get"
+      ],
+      "actions": [
+        "read",
+        "visibleAt",
+        "readAllowedAt",
+        "faults.applyRead",
+        "snapshots.readValue"
+      ],
+      "properties": [
+        "snapshotConsistent",
+        "snapshots.snapshotValues",
+        "snapshots.freshReads"
+      ],
+      "obligation": "Read returns the latest committed version at the requested snapshot, or a blocking lock."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/2pc.go",
+      "symbols": [
+        "execute",
+        "doActionOnMutations"
+      ],
+      "actions": [
+        "requestCommit",
+        "decideAsync",
+        "fallback",
+        "splitFallback",
+        "resolve",
+        "faults.chooseCommit",
+        "faults.chooseAsync",
+        "faults.sendCommit",
+        "snapshots.startCommit",
+        "snapshots.commitOK"
+      ],
+      "properties": [
+        "recoverable",
+        "justifiedCommit",
+        "consistentTimestamp",
+        "faults.acknowledgedDurable",
+        "snapshots.successfulCommit"
+      ],
+      "obligation": "Wait for all prewrites; max of async bounds; ordinary primary-first commit; mode eligibility and fallback."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/prewrite.go",
+      "symbols": [
+        "handleSingleBatch"
+      ],
+      "actions": [
+        "prewrite",
+        "fallback",
+        "onePC",
+        "prewriteSync",
+        "receivePrewrite",
+        "faults.sendPrewrite",
+        "faults.receivePrewrite",
+        "faults.receiveOnePC"
+      ],
+      "properties": [
+        "consistentTimestamp",
+        "recoverable"
+      ],
+      "obligation": "Decode async and 1PC replies; fallback must affect coordinator decisions. Only received prewrite replies become coordinator knowledge; a server reply may be lost. A retry carries a request-local mode flag; lost responses do not create coordinator knowledge. Mutation flags select per-key DO_PESSIMISTIC_CHECK, DO_CONSTRAINT_CHECK, or SKIP; the native constraint matrix preserves and records this wire policy."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/txnlock/lock_resolver.go",
+      "symbols": [
+        "getTxnStatus",
+        "resolveLock",
+        "addKeys",
+        "checkSecondaries",
+        "checkAllSecondaries",
+        "resolveAsyncCommitLock"
+      ],
+      "actions": [
+        "queryCommitted",
+        "checkSecondary",
+        "recoverAsync",
+        "resolve",
+        "rollback",
+        "receivePrimaryEvidence",
+        "receiveSecondaryEvidence",
+        "asyncRecoveryEvidence",
+        "faults.receivePrimary",
+        "faults.receiveSecondary",
+        "faults.recoverAsync"
+      ],
+      "properties": [
+        "atomicOutcome",
+        "consistentTimestamp",
+        "durableStatus"
+      ],
+      "obligation": "Recovery combines independently received reports and switches to synchronous resolution for non-async locks. Primary lock metadata and independently timed secondary replies are cached observer knowledge. Process restart loses that knowledge; old requests can still apply, but replies to dead RPC incarnations cannot be consumed."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/txn.go",
+      "symbols": [
+        "resetPrimary",
+        "selectPrimaryForPessimisticLock",
+        "InitPipelinedMemDB",
+        "Get",
+        "Set",
+        "Commit"
+      ],
+      "actions": [
+        "primarySwitch.switchPrimary",
+        "primarySwitch.prewrite",
+        "pipeline.commit",
+        "snapshots.bufferWrite",
+        "snapshots.startCommit",
+        "snapshots.commitOK",
+        "faults.acknowledge"
+      ],
+      "properties": [
+        "primarySwitch.safety",
+        "pipeline.safety",
+        "snapshots.snapshotValues",
+        "snapshots.successfulCommit"
+      ],
+      "obligation": "Primary may change before prewrite; pipelined DML disables async/1PC; all outstanding flushes must be joined."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/pessimistic.go",
+      "symbols": [
+        "handleSingleBatch"
+      ],
+      "actions": [
+        "acquire",
+        "pessimisticEpoch.reacquire"
+      ],
+      "properties": [
+        "pessimisticEpoch.safety"
+      ],
+      "obligation": "Pessimistic lock replies carry for_update_ts/conflict knowledge used by prewrite conversion."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/pipelined_flush.go",
+      "symbols": [
+        "buildPipelinedFlushRequest",
+        "pipelinedFlushMutations"
+      ],
+      "actions": [
+        "pipeline.flush",
+        "pipeline.deliver",
+        "pipeline.commit"
+      ],
+      "properties": [
+        "pipeline.safety"
+      ],
+      "obligation": "Flush generation is preserved across retries and resolution waits for completion."
+    },
+    {
+      "repo": "client-go",
+      "path": "internal/unionstore/pipelined_memdb.go",
+      "symbols": [
+        "Flush",
+        "FlushWait"
+      ],
+      "actions": [
+        "pipeline.write",
+        "pipeline.flush",
+        "pipeline.seal"
+      ],
+      "properties": [
+        "pipeline.safety"
+      ],
+      "obligation": "At most one active flush; final buffered generation is awaited before committing."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/txnsnapshot/snapshot.go",
+      "symbols": [
+        "get",
+        "handleBatchGetLocks"
+      ],
+      "actions": [
+        "read",
+        "pushMin",
+        "resolve",
+        "snapshots.readValue",
+        "faults.receiveRead"
+      ],
+      "properties": [
+        "snapshotConsistent",
+        "snapshots.snapshotValues",
+        "snapshots.freshReads"
+      ],
+      "obligation": "Snapshot readers resolve blocking locks or bypass only with timestamp evidence. Historical returned values are checked at their requested timestamps; new snapshot acquisition is mapped separately from caller-supplied old timestamps."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/actions/common.rs",
+      "symbols": [
+        "check_committed_record_on_err"
+      ],
+      "actions": [
+        "prewritePostCommit.prewrite",
+        "prewriteOperation"
+      ],
+      "properties": [
+        "prewritePostCommit.stableReply",
+        "prewritePostCommit.noResurrectedLock"
+      ],
+      "obligation": "Current durable-record fallback runs on selected prewrite errors and clears staged writes. The candidate unconditionally checking a durable record before lock creation is not implemented by this helper. The proposed terminal-first operation reuses the exact-key committed-record result contract, but applies it before creating/reusing a lock; foreign locks and all durable records stay unchanged."
+    },
+    {
+      "repo": "tikv",
+      "path": "src/storage/txn/txn_status_cache.rs",
+      "symbols": [
+        "get_committed_no_promote"
+      ],
+      "actions": [
+        "prewritePostCommit.crash",
+        "prewritePostCommit.prewrite"
+      ],
+      "properties": [
+        "prewritePostCommit.noResurrectedLock"
+      ],
+      "obligation": "Cached committed status changes the pessimistic prewrite retry path. The cache is process-local and is not a durable substitute for a commit-record lookup."
+    },
+    {
+      "repo": "client-go",
+      "path": "tikv/kv.go",
+      "symbols": [
+        "Begin",
+        "GetSnapshot",
+        "GetTimestampWithRetry"
+      ],
+      "actions": [
+        "snapshots.begin",
+        "snapshots.openReader",
+        "faults.openSnapshot"
+      ],
+      "properties": [
+        "snapshots.acquiredAfterSuccess",
+        "snapshots.freshReads"
+      ],
+      "obligation": "Default Begin obtains its timestamp from the oracle and constructs a snapshot at that timestamp. Explicit StartTS/GetSnapshot(ts) may request an old snapshot and are not covered by the fresh-acquisition promise. Monotone timestamp allocation is a service contract."
+    },
+    {
+      "repo": "client-go",
+      "path": "internal/unionstore/union_store.go",
+      "symbols": [
+        "GetMemBuffer",
+        "Get"
+      ],
+      "actions": [
+        "snapshots.bufferWrite",
+        "snapshots.readValue"
+      ],
+      "properties": [
+        "snapshots.snapshotValues"
+      ],
+      "obligation": "A transaction checks its own memory buffer before reading the snapshot; only a not-found result falls through. The model stores whether each historical read came from its own buffered write."
+    },
+    {
+      "repo": "client-go",
+      "path": "txnkv/transaction/commit.go",
+      "symbols": [
+        "handleSingleBatch"
+      ],
+      "actions": [
+        "faults.receiveCommit",
+        "faults.acknowledge",
+        "snapshots.commitOK",
+        "snapshots.timeoutCommit"
+      ],
+      "properties": [
+        "faults.acknowledgedDurable",
+        "snapshots.successfulCommit",
+        "snapshots.outcomesExclusive"
+      ],
+      "obligation": "Primary commit response receipt resolves an ordinary commit outcome; an unknown result is not rollback. A new commit timestamp is requested only after an explicit CommitTsExpired reply."
+    }
+  ],
+  "baseline_history": [
+    {
+      "date": "2026-09-11",
+      "review": [
+        {
+          "repo": "tikv",
+          "previous_commit": "78aedc1c81ef3f7d8bacc6e9d09f56460f134937",
+          "commit": "3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+          "watched_files_unchanged": 61,
+          "compare": "https://github.com/tikv/tikv/compare/78aedc1c81ef3f7d8bacc6e9d09f56460f134937...3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+          "changed_paths": [
+            "OWNERS_ALIASES",
+            "components/server/src/common.rs",
+            "components/server/src/server.rs",
+            "components/server/src/setup.rs",
+            "components/tikv_alloc/src/trace.rs",
+            "components/tikv_util/src/logger/mod.rs",
+            "deny.toml",
+            "doc/maintenance-guides/components/server.md",
+            "doc/maintenance-guides/src/coprocessor.md",
+            "doc/maintenance-guides/src/server.md",
+            "metrics/grafana/tikv_details.dashboard.py",
+            "metrics/grafana/tikv_details.json",
+            "metrics/grafana/tikv_details.json.sha256",
+            "src/coprocessor/batch.rs",
+            "src/coprocessor/endpoint.rs",
+            "src/coprocessor/mod.rs",
+            "src/server/config.rs",
+            "src/server/metrics.rs",
+            "src/server/mod.rs",
+            "tests/integrations/coprocessor/test_analyze.rs"
+          ],
+          "decision": "No existing watched transaction source changed. This is not a correctness review of changes outside those watches."
+        },
+        {
+          "repo": "client-go",
+          "previous_commit": "08cbf831121a7944bf9dd7bdda0670a8c391caeb",
+          "commit": "f7a805b640fed900247fec2f95cee1971b78da21",
+          "watched_files_unchanged": 21,
+          "compare": "https://github.com/tikv/client-go/compare/08cbf831121a7944bf9dd7bdda0670a8c391caeb...f7a805b640fed900247fec2f95cee1971b78da21",
+          "changed_paths": [
+            "ThirdPartyNotices.txt"
+          ],
+          "decision": "No existing watched transaction source changed. This is not a correctness review of changes outside those watches."
+        }
+      ],
+      "added_watches": {
+        "client-go": [
+          "tikv/kv.go",
+          "internal/unionstore/union_store.go"
+        ]
+      },
+      "client_module": {
+        "module_version": "v2.0.8-0.20260909083019-f7a805b640fe",
+        "origin": {
+          "VCS": "git",
+          "URL": "https://github.com/tikv/client-go",
+          "Hash": "f7a805b640fed900247fec2f95cee1971b78da21"
+        },
+        "go_sum": "h1:5wL14P1DVEFwx/L96JDl/cfYLVjY3vHMO5a6QGCaV1M=",
+        "zip_sha256": "46f2ee200e20939c11d6a13541c9768b5f88b3a9e0b7a4f6cb4f37be40d3c877",
+        "verified_archive_entries": 256,
+        "zip": "/data/cache/go-mod/cache/download/github.com/tikv/client-go/v2/@v/v2.0.8-0.20260909083019-f7a805b640fe.zip"
+      },
+      "evidence": "/data/projects/model-checking/design/source-mapping-20260911.md",
+      "scope": "Existing watched code hashes are unchanged; outside-watch changes were inventoried but not generally reviewed for correctness. Source pins and runtime binary identities are distinct."
+    }
+  ],
+  "implementation_contracts": {
+    "prewrite_post_commit": {
+      "source_commit": "3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+      "current_profile": "prewriteCurrent",
+      "current_expectation": "invariant_counterexample",
+      "candidate_profile": "prewriteCandidate",
+      "candidate_status": "implemented_in_spec_only_native_unchanged",
+      "obligation": "Candidate server delivery explicitly processes late requests using exact per-key durable terminal state; it no longer hides them behind eligible. Checked profiles cover prevention, repair postcondition from a dirty seed, foreign ownership/frame/reply laws, and matched network/crash/read products. Native TiKV is not modified by this spec change.",
+      "candidate_operation": "txn.prewriteOperation",
+      "candidate_profiles": [
+        "prewriteCandidate",
+        "prewriteCandidateRepair",
+        "prewriteOwnershipInvariant",
+        "prewriteFaultCandidate",
+        "prewriteDeliveryCandidate"
+      ],
+      "current_comparison_profiles": [
+        "prewriteCurrent",
+        "prewriteFaultCurrent",
+        "prewriteDeliveryCurrent"
+      ],
+      "exploratory_profile": "prewritePartialCandidate",
+      "fix_assumptions": [
+        "Exact per-key terminal records are retained; GC/record collapse is outside this proof.",
+        "Terminal lookup and same-owner lock cleanup are one atomic storage command.",
+        "Current-rule comparison opens the identified post-commit SKIP/cache-loss path, not arbitrary unchecked nonterminal prewrite."
+      ]
+    },
+    "prewrite_admission": {
+      "source_commit": "3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+      "profile": "constraintCurrent",
+      "scope": "One ordinary non-locked-key prewrite request, frozen Put/Delete view, checked terminal retries. Given wire policy, not complete SQL/client lowering.",
+      "functional_properties": [
+        "responseCorrect",
+        "responseSound",
+        "storageSafety"
+      ],
+      "temporal_property": "correctCompletion",
+      "progress_assumptions": [
+        "Eventually stable service/network; no environment-induced transient failure afterwards.",
+        "Actual resend/handle/receive actions weakly fair, for one logical request.",
+        "Fixed MVCC view, caller continues waiting; no new competing writes, TTL/GC or cancellation."
+      ],
+      "native_checks": [
+        "TestNativeConstraintResponses",
+        "TestNativeConstraintTerminalResponses"
+      ],
+      "limits": [
+        "stabilize supplies availability; startup/recovery liveness is not proved.",
+        "Finite native schedules do not prove real-system liveness.",
+        "Initial SKIP after commit remains the separately recorded implementation gap."
+      ],
+      "supporting_source": "/data/projects/model-checking/experiments/20260912-constraint-progress/native/sources.json"
+    },
+    "batch_async_resolution": {
+      "source_commit": "f7a805b640fed900247fec2f95cee1971b78da21",
+      "tikv_commit": "3c8e5f454ff54d2e4765be3e079ec9481b0eb690",
+      "model": "models/batch_resolution.qnt",
+      "cases": "cases/batch_resolution.qnt",
+      "scope": "One determined async transaction with primary and two secondaries; one patient pessimistic caller; resolved-status cache retained across an interrupted cleanup and Region regrouping.",
+      "source_anchors": [
+        {
+          "repo": "client-go",
+          "file": "txnkv/txnlock/lock_resolver.go",
+          "symbols": [
+            "getTxnStatus",
+            "asyncResolveData.addKeys",
+            "checkSecondaries",
+            "resolveAsyncCommitLock",
+            "resolveAsyncResolveData"
+          ],
+          "meaning": "Cached determined outcome and observed primary metadata; batch response collection; cleanup target selection and RPC dispatch."
+        },
+        {
+          "repo": "tikv",
+          "file": "src/storage/txn/commands/check_secondary_locks.rs",
+          "symbols": [
+            "process_write"
+          ],
+          "meaning": "A committed or rolled-back secondary ends the batch with a terminal response, without a complete list of locks."
+        }
+      ],
+      "history": {
+        "issue": "https://github.com/pingcap/tidb/issues/59494",
+        "fix_pr": "https://github.com/tikv/client-go/pull/1629",
+        "buggy_parent": "31ecc4222973e34e713d09ad7287dc3a512d31a6",
+        "fix_commit": "24b88f0f87c3dd8fccab50c4d0448d863d8456fa",
+        "current_contains_fix": true,
+        "comparison_scope": "The cached determined branch is isolated; the historical patch also changed TTL/status handling. This does not emulate all differences between whole versions."
+      },
+      "assumptions": [
+        "Old transaction owner ceases background cleanup after interruption; resolver process and its learned cache remain alive.",
+        "Faults eventually stop, expired lock can be resolved, storage commands finish, and the new caller keeps retrying under explicit action fairness.",
+        "No new competing transaction, GC or missing/corrupt primary metadata. Region grouping is a boundary abstraction, not a Raft/PD liveness model."
+      ],
+      "limits": [
+        "Finite native schedules validate the selected caller-to-storage chain, not real-system liveness over every execution.",
+        "Known-answer historical research; this case is not independent unknown-bug discovery."
+      ],
+      "positive_profiles": [
+        "batchCurrent",
+        "batchRetainQueries"
+      ],
+      "historical_branch_profile": "batchRecheck",
+      "grouping_control": "batchRecheckSeparate",
+      "handler_control": "batchIgnoreCleanup",
+      "temporal_property": "cleanupProgress",
+      "native_checks": [
+        "TestNativeBatchResolutionAfterMerge"
+      ]
+    }
+  }
+}
