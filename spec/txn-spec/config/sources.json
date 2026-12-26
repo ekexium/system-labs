@@ -403,9 +403,11 @@
         "prewritePostCommit.lockAcceptsCommit",
         "prewritePostCommit.stableReply",
         "prewriteAdmission.responseCorrect",
-        "prewriteAdmission.storageSafety"
+        "prewriteAdmission.storageSafety",
+        "checkHasNoWrite",
+        "checkCommitValid"
       ],
-      "obligation": "Rollback/write-conflict checks; expected_for_update_ts; choose and publish async min_commit_ts under the key guard. Duplicate prewrite replies use the persisted async flag (TiKV #9884). Optimistic conflict rejects commit_ts > start_ts, not equality. Current initial SKIP requests can bypass the durable check after cache loss; prewriteCurrent records that gap, while CHECK_DURABLE in prewriteCandidate is only a proposed local protection. Candidate spec: exact durable (start_ts,key) terminal lookup precedes existing-lock/new-lock handling; terminal replies preserve request mode and original commit_ts; cleanup is same-owner only. This candidate is not the current TiKV source behavior. Local admission contract additionally distinguishes snapshot Constraint from SKIP retry for_update checks, Put/Insert and prior Put/Delete. It uses frozen, no-target-lock fixtures and checked terminal retries; no arbitrary SQL key-role or GC/overlap equivalence is claimed."
+      "obligation": "Rollback/write-conflict checks; expected_for_update_ts; choose and publish async min_commit_ts under the key guard. Duplicate prewrite replies use the persisted async flag (TiKV #9884). Optimistic conflict rejects commit_ts > start_ts, not equality. Current initial SKIP requests can bypass the durable check after cache loss; prewriteCurrent records that gap, while CHECK_DURABLE in prewriteCandidate is only a proposed local protection. Candidate spec: exact durable (start_ts,key) terminal lookup precedes existing-lock/new-lock handling; terminal replies preserve request mode and original commit_ts; cleanup is same-owner only. This candidate is not the current TiKV source behavior. Local admission contract additionally distinguishes snapshot Constraint from SKIP retry for_update checks, Put/Insert and prior Put/Delete. It uses frozen, no-target-lock fixtures and checked terminal retries; no arbitrary SQL key-role or GC/overlap equivalence is claimed. CheckNotExists checks existence and publishes start_ts without a durable lock/value/rollback proof. Initial conflicting values in this round are fixed before the transaction; successful no-lock checks do not acquire a maxRead-based lock timestamp."
     },
     {
       "repo": "tikv",
@@ -642,7 +644,11 @@
       "path": "txnkv/transaction/2pc.go",
       "symbols": [
         "execute",
-        "doActionOnMutations"
+        "doActionOnMutations",
+        "initKeysAndMutations",
+        "asyncSecondaries",
+        "checkAsyncCommit",
+        "cleanup"
       ],
       "actions": [
         "requestCommit",
@@ -654,16 +660,29 @@
         "faults.chooseAsync",
         "faults.sendCommit",
         "snapshots.startCommit",
-        "snapshots.commitOK"
+        "snapshots.commitOK",
+        "operation",
+        "dataKeys",
+        "asyncEligible",
+        "asyncSecondaries",
+        "returnFailure",
+        "faults.sendCleanup",
+        "clientResultState",
+        "faults.returnUnknown",
+        "snapshots.commitFailed"
       ],
       "properties": [
         "recoverable",
         "justifiedCommit",
         "consistentTimestamp",
         "faults.acknowledgedDurable",
-        "snapshots.successfulCommit"
+        "snapshots.successfulCommit",
+        "checkCommitValid",
+        "failureAtomic",
+        "clientResultsConsistent",
+        "clientStorageConsistent"
       ],
-      "obligation": "Wait for all prewrites; max of async bounds; ordinary primary-first commit; mode eligibility and fallback."
+      "obligation": "Wait for all prewrites; max of async bounds; ordinary primary-first commit; mode eligibility and fallback. CheckNotExists is a prewrite-only prerequisite: current asyncSecondaries excludes it while checkAsyncCommit admits it. ALLOW_CHECK_ASYNC=false is the candidate admission policy, not native client code. Return definite errors independently of best-effort cleanup; failure history is not a durable rollback record. Classify transaction outcomes separately from RPC/statement errors. Unknown does not restrict the terminal outcome; repeated definitive observations must agree, including commit_ts. The result observer never gates storage/recovery behavior."
     },
     {
       "repo": "client-go",
@@ -709,14 +728,17 @@
         "asyncRecoveryEvidence",
         "faults.receivePrimary",
         "faults.receiveSecondary",
-        "faults.recoverAsync"
+        "faults.recoverAsync",
+        "recoveryKeys"
       ],
       "properties": [
         "atomicOutcome",
         "consistentTimestamp",
-        "durableStatus"
+        "durableStatus",
+        "checkCommitValid",
+        "failureAtomic"
       ],
-      "obligation": "Recovery combines independently received reports and switches to synchronous resolution for non-async locks. Primary lock metadata and independently timed secondary replies are cached observer knowledge. Process restart loses that knowledge; old requests can still apply, but replies to dead RPC incarnations cannot be consumed."
+      "obligation": "Recovery combines independently received reports and switches to synchronous resolution for non-async locks. Primary lock metadata and independently timed secondary replies are cached observer knowledge. Process restart loses that knowledge; old requests can still apply, but replies to dead RPC incarnations cannot be consumed. Recovery uses the secondary list actually stored in and received from the primary lock, including the empty list; it cannot reconstruct CheckNotExists prerequisites from global model inputs."
     },
     {
       "repo": "client-go",
@@ -742,7 +764,9 @@
         "primarySwitch.safety",
         "pipeline.safety",
         "snapshots.snapshotValues",
-        "snapshots.successfulCommit"
+        "snapshots.successfulCommit",
+        "clientResultsConsistent",
+        "clientStorageConsistent"
       ],
       "obligation": "Primary may change before prewrite; pipelined DML disables async/1PC; all outstanding flushes must be joined."
     },
@@ -897,7 +921,8 @@
       "properties": [
         "faults.acknowledgedDurable",
         "snapshots.successfulCommit",
-        "snapshots.outcomesExclusive"
+        "clientResultsConsistent",
+        "clientStorageConsistent"
       ],
       "obligation": "Primary commit response receipt resolves an ordinary commit outcome; an unknown result is not rollback. A new commit timestamp is requested only after an explicit CommitTsExpired reply."
     }
@@ -1080,6 +1105,24 @@
       "native_checks": [
         "TestNativeBatchResolutionAfterMerge"
       ]
+    },
+    "check_not_exists": {
+      "source_commit": "f7a805b640fed900247fec2f95cee1971b78da21",
+      "current_profile": "checkCurrent",
+      "candidate_profile": "checkCandidate",
+      "current_expectation": "invariant_counterexample",
+      "candidate_status": "model_admission_guard_only_native_control_disables_async",
+      "obligation": "Put plus CheckNotExists with a fixed existing key, independent batches, cleanup loss and expired-primary recovery. Compare actual client-go with async OFF control; no SQL execution or general mutation-enum refinement."
+    },
+    "client_results": {
+      "scope": "Classified transaction outcome observations per start_ts, with Unknown-neutral compact history; not per-call pairing or arbitrary error classification.",
+      "oracle": "cases/client_results.qnt",
+      "properties": [
+        "clientResultsConsistent",
+        "clientStorageConsistent"
+      ],
+      "prior_failure_property": "failureAtomic remains a subcase",
+      "native_change": false
     }
   }
 }

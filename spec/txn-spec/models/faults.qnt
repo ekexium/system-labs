@@ -11,14 +11,18 @@ module faults {
   const MAX_CRASHES: int
   const FAULT_ACTORS: Set[str]
   const ENABLED: Set[str]
+  const OP_TYPES: (int, int) -> str
+  const INITIAL_PRESENT: Set[int]
+  const ALLOW_CHECK_ASYNC: bool
 
-  import txn(TXNS = Set(1), KEYS = KEY_DOMAIN, PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> KEY_DOMAIN), MODE = Map(1 -> PROTOCOL), PESS = Set(),
+  import txn(OP_TYPES = OP_TYPES, INITIAL_PRESENT = INITIAL_PRESENT, ALLOW_CHECK_ASYNC = ALLOW_CHECK_ASYNC,
+    TXNS = Set(1), KEYS = KEY_DOMAIN, PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> KEY_DOMAIN), MODE = Map(1 -> PROTOCOL), PESS = Set(),
     SAME_REGION = true, READ_TS = READ_TIMESTAMP, LIMIT = TS_LIMIT,
     MAX_TS = TS_BOUND) as core from "./txn"
 
   type Message = { kind: str, actor: str, epoch: int, attempt: int,
-    key: int, ts: int, flag: bool, status: str }
+    key: int, ts: int, flag: bool, status: str, secondaries: Set[int] }
   type FaultState = {
     phase: str -> str, epoch: str -> int, crashes: str -> int,
     net: Set[Message], sent: Set[Message], publishedReads: Set[Message],
@@ -44,9 +48,9 @@ module faults {
   def client = up("coordinator") and not(f.abandoned)
   def request(kind, actor, key, ts, flag, attempt) = {
     kind: kind, actor: actor, epoch: f.epoch.get(actor), attempt: attempt,
-    key: key, ts: ts, flag: flag, status: "request" }
-  pure def response(m, r) = { ...m, status: r.kind, ts: r.ts }
-  pure def evidence(m) = core::ev(m.status, 1, m.key, m.ts)
+    key: key, ts: ts, flag: flag, status: "request", secondaries: Set() }
+  pure def response(m: Message, r: core::Evidence): Message = { ...m, status: r.kind, ts: r.ts, secondaries: r.secondaries }
+  pure def evidence(m: Message): core::Evidence = { ...core::ev(m.status, 1, m.key, m.ts), secondaries: m.secondaries }
   def sendable(m) = m.attempt >= 0 and m.attempt < MAX_ATTEMPTS and
     not(f.sent.contains(m)) and (m.attempt == 0 or f.sent.exists(old =>
       old.kind == m.kind and old.actor == m.actor and old.epoch == m.epoch and
@@ -83,7 +87,7 @@ module faults {
   }
   action sendPrewrite(k, attempt) = {
     val m = request("prewrite", "coordinator", k, 0, core::s.mode.get(1) == "async", attempt)
-    all { ENABLED.contains("prewrite"), client, KEY_DOMAIN.contains(k),
+    all { ENABLED.contains("prewrite"), client, not(core::failed(1)), KEY_DOMAIN.contains(k),
       PROTOCOL != "one" or f.oneFallback,
       not(core::replied(1, k)), sendable(m), core::s' = core::s, f' = sent(m) }
   }
@@ -110,28 +114,48 @@ module faults {
   }
   action applyOnePC(m) = {
     val committed = core::committed(1, 1)
-    val prepared = KEY_DOMAIN.forall(k => core::prepared(1, k))
+    val prepared = core::dataKeys(1).forall(k => core::prepared(1, k))
     val n = if (committed) core::committedTs(1, 1)
-      else core::maximum(KEY_DOMAIN.map(k => core::minTs(1, k)))
+      else core::maximum(core::dataKeys(1).map(k => core::minTs(1, k)))
     val fallback = not(committed) and (prepared or n > TS_LIMIT)
     all { deliverable(m), m.kind == "onePC", f.synced,
-      if (committed or prepared) core::s' = core::s else core::onePC(1),
-      f' = { ...replied(m, core::ev(if (fallback) "oneFallback" else "oneCommitted", 1, 1,
-        if (fallback) 0 else n)), cached: f.cached or not(fallback) },
+      if (not(committed) and not(core::conditionsHold(1))) all {
+        core::onePC(1),
+        f' = replied(m, core::ev("alreadyExists", 1, 1, 0)),
+      } else all {
+        if (committed or prepared) core::s' = core::s else core::onePC(1),
+        f' = { ...replied(m, core::ev(if (fallback) "oneFallback" else "oneCommitted", 1, 1,
+          if (fallback) 0 else n)), cached: f.cached or not(fallback) },
+      },
     }
   }
   action receiveOnePC(m) = all {
     receivable(m), m.kind == "onePC", m.actor == "coordinator", client,
-    m.status == "oneCommitted" or m.status == "oneFallback",
-    core::s' = if (m.status == "oneFallback") { ...core::s,
-      received: core::s.received.union(KEY_DOMAIN.map(k => core::ev("syncAck", 1, k, 0))) } else core::s,
-    f' = if (m.status == "oneFallback") { ...f, oneFallback: true }
+    Set("oneCommitted", "oneFallback", "alreadyExists").contains(m.status),
+    core::s' = if (m.status == "alreadyExists") { ...core::s, received: core::s.received.union(Set(evidence(m))) } else if (m.status == "oneFallback") { ...core::s,
+      received: core::s.received.union(KEY_DOMAIN.map(k => core::ev("syncAck", 1, k, 0))) }
+      else core::clientResultState(1, "committed", m.ts),
+    f' = if (m.status == "alreadyExists") f
+      else if (m.status == "oneFallback") { ...f, oneFallback: true }
       else { ...f, acknowledged: m.ts },
   }
   action receivePrewrite(m) = all {
     receivable(m), m.actor == "coordinator", m.kind == "prewrite", client,
-    m.status == "asyncAck" or m.status == "syncAck",
+    Set("asyncAck", "syncAck", "alreadyExists").contains(m.status),
     core::s' = { ...core::s, received: core::s.received.union(Set(evidence(m))) }, f' = f,
+  }
+  // A timeout/status query can leave the caller uncertain; it cannot erase an
+  // earlier definitive result. Unknown is a stutter for this safety observer.
+  action returnUnknown = all { ENABLED.contains("outcome"), client,
+    f.sent.exists(m => m.actor == "coordinator"),
+    core::s' = core::clientResultState(1, "unknown", 0), f' = f }
+  action returnFailure = all { ENABLED.contains("outcome"), client, core::returnFailure(1), f' = f }
+  // The primary part of best-effort coordinator cleanup is sufficient to decide
+  // this fault profile. It is distinct from resolver cleanup after an abort.
+  action sendCleanup(attempt) = {
+    val m = request("rollback", "coordinator", 1, 0, false, attempt)
+    all { ENABLED.contains("cleanup"), client, core::failed(1), sendable(m),
+      core::s' = core::s, f' = sent(m) }
   }
   action fallback = all { client, core::fallback(1), f' = f }
   action chooseCommit(n) = all {
@@ -143,7 +167,7 @@ module faults {
   action sendCommit(actor, k, attempt) = {
     val n = if (actor == "coordinator") core::s.candidate.get(1) else f.resolution.ts
     val m = request("commit", actor, k, n, false, attempt)
-    all { ENABLED.contains("commit"), KEY_DOMAIN.contains(k), n > 0, sendable(m),
+    all { ENABLED.contains("commit"), core::dataKeys(1).contains(k), n > 0, sendable(m),
       if (actor == "coordinator") client and
         (core::s.mode.get(1) == "async" or k == 1 or f.primaryCommitted == n)
       else actor == "resolver" and up("resolver") and f.resolution.kind == "commit",
@@ -168,9 +192,10 @@ module faults {
       else { ...f, expired: m.ts },
   }
   action acknowledge = all {
-    client, core::s.candidate.get(1) > 0,
+    client, not(core::failed(1)), core::s.candidate.get(1) > 0,
     core::s.mode.get(1) == "async" or f.primaryCommitted == core::s.candidate.get(1),
-    core::s' = core::s, f' = { ...f, acknowledged: core::s.candidate.get(1) },
+    core::s' = core::clientResultState(1, "committed", core::s.candidate.get(1)),
+    f' = { ...f, acknowledged: core::s.candidate.get(1) },
   }
   action sendPrimary(attempt, force) = {
     val m = request("primary", "resolver", 1, 0, force, attempt)
@@ -183,7 +208,7 @@ module faults {
     val committed = core::committed(1, 1)
     val locked = core::prepared(1, 1) and core::s.locks.get(1).async and not(m.flag)
     val r = if (committed) core::ev("committed", 1, 1, core::committedTs(1, 1))
-      else if (locked) core::ev("asyncPrimary", 1, 1, core::s.locks.get(1).min)
+      else if (locked) core::primaryEvidence(1)
       else core::ev("aborted", 1, 1, 0)
     all { deliverable(m), m.kind == "primary",
       if (committed) core::queryCommitted(1)
@@ -201,7 +226,7 @@ module faults {
   }
   action sendSecondary(k, attempt) = {
     val m = request("secondary", "resolver", k, 0, false, attempt)
-    all { ENABLED.contains("recovery"), up("resolver"), KEY_DOMAIN.contains(k), k != 1,
+    all { ENABLED.contains("recovery"), up("resolver"), core::s.observedPrimary.get(1).secondaries.contains(k), k != 1,
       core::s.observedPrimary.get(1).kind == "asyncPrimary", f.resolution.kind == "none", sendable(m),
       core::s' = core::s, f' = sent(m),
     }
@@ -224,7 +249,7 @@ module faults {
   }
   action sendRollback(k, attempt) = {
     val m = request("rollback", "resolver", k, 0, false, attempt)
-    all { up("resolver"), f.resolution.kind == "aborted", KEY_DOMAIN.contains(k), sendable(m),
+    all { up("resolver"), f.resolution.kind == "aborted", core::dataKeys(1).contains(k), sendable(m),
       core::s' = core::s, f' = sent(m) }
   }
   action applyRollback(m) = all {
@@ -320,16 +345,20 @@ module faults {
       nondet attempt = 0.to(MAX_ATTEMPTS - 1).oneOf()
       sendCommit(actor, k, attempt) },
     { nondet attempt = 0.to(MAX_ATTEMPTS - 1).oneOf()
-      any { sendOnePC(attempt), sendPrimary(attempt, false), sendPrimary(attempt, true) } },
+      any { sendOnePC(attempt), sendPrimary(attempt, false), sendPrimary(attempt, true), sendCleanup(attempt) } },
     { nondet n = 1.to(TS_BOUND).oneOf()
       chooseCommit(n) },
     { nondet actor = actors.oneOf()
       any { crash(actor), restart(actor), ready(actor) } },
-    chooseAsync, fallback, acknowledge, recoverAsync, synchronizeStorage, openSnapshot,
+    returnUnknown, returnFailure, chooseAsync, fallback, acknowledge, recoverAsync, synchronizeStorage, openSnapshot,
     { nondet m = f.net.oneOf()
       any { processMessagePolicy(m, checkDurable, policy), drop(m) } },
   }
   action step = stepWithPrewritePolicy(true, "constraint")
+  val failureAtomic = core::failureAtomic
+  val clientResultsConsistent = core::clientResultsConsistent
+  val clientStorageConsistent = core::clientStorageConsistent
+  val checkCommitValid = core::checkCommitValid
   val acknowledgedDurable = (f.acknowledged > 0).implies(core::s.decisions.contains((1, f.acknowledged)))
   val stableTerminalReplies = f.terminalReplyValid
   val safety = core::safety and acknowledgedDurable and stableTerminalReplies

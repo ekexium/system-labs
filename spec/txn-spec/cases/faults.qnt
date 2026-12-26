@@ -1,17 +1,18 @@
 // Directed schedules combine faults; exhaustive profiles below declare smaller products.
 module faultScenarios {
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 3,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 3,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 2, MAX_CRASHES = 2,
     FAULT_ACTORS = Set("coordinator", "resolver", "storage", "tso"),
     ENABLED = Set("prewrite", "commit", "recovery", "read")).* from "../models/faults"
   pure def packet(kind, actor, k, n, flag, epoch, attempt, status) = {
     kind: kind, actor: actor, key: k, ts: n, flag: flag,
-    epoch: epoch, attempt: attempt, status: status }
+    epoch: epoch, attempt: attempt, status: status, secondaries: Set() }
   pure def pw(k, attempt) = packet("prewrite", "coordinator", k, 0, true, 0, attempt, "request")
   pure def ack(k, attempt, n) = response(pw(k, attempt), event("asyncAck", 1, k, n))
   pure def cm(actor, k, n, epoch) = packet("commit", actor, k, n, false, epoch, 0, "request")
   pure def primary(epoch) = packet("primary", "resolver", 1, 0, false, epoch, 0, "request")
-  pure def primaryReply(epoch, n) = response(primary(epoch), event("asyncPrimary", 1, 1, n))
+  pure def primaryReply(epoch, n) = response(primary(epoch), { ...event("asyncPrimary", 1, 1, n), secondaries: Set(2) })
   pure def secondary(epoch) = packet("secondary", "resolver", 2, 0, false, epoch, 0, "request")
   pure def secondaryReply(epoch, n) = response(secondary(epoch), event("locked", 1, 2, n))
   pure val readReq = packet("read", "coordinator", 1, 3, false, 0, 0, "request")
@@ -194,11 +195,12 @@ module faultScenarios {
 }
 
 module faultTransport {
-  import faults(KEY_DOMAIN = Set(1), PROTOCOL = "2pc", READ_TIMESTAMP = 0,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1), PROTOCOL = "2pc", READ_TIMESTAMP = 0,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 0,
     FAULT_ACTORS = Set(), ENABLED = Set("prewrite", "commit")).* from "../models/faults"
   pure val pw = { kind: "prewrite", actor: "coordinator", epoch: 0, attempt: 0,
-    key: 1, ts: 0, flag: false, status: "request" }
+    key: 1, ts: 0, flag: false, status: "request", secondaries: Set() }
   pure val cm = { ...pw, kind: "commit", ts: 2 }
   run commitResponseLostTest = init.then(sendPrewrite(1, 0)).then(applyPrewrite(pw))
     .then(receivePrewrite(response(pw, event("syncAck", 1, 1, 0))))
@@ -213,23 +215,26 @@ module faultTransport {
 }
 
 module faultStorage {
-  import faults(KEY_DOMAIN = Set(1), PROTOCOL = "async", READ_TIMESTAMP = 3,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1), PROTOCOL = "async", READ_TIMESTAMP = 3,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("storage"), ENABLED = Set("prewrite", "commit", "read")).* from "../models/faults"
 }
 
 module faultRecoveryBroad {
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 0,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 0,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("resolver"), ENABLED = Set("prewrite", "commit", "recovery")).* from "../models/faults"
 }
 
 module faultOnePC {
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "one", READ_TIMESTAMP = 0,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "one", READ_TIMESTAMP = 0,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 2, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("storage"), ENABLED = Set("prewrite", "commit")).* from "../models/faults"
   pure val one = { kind: "onePC", actor: "coordinator", epoch: 0, attempt: 0,
-    key: 1, ts: 0, flag: false, status: "request" }
+    key: 1, ts: 0, flag: false, status: "request", secondaries: Set() }
   run lostOnePCReplyRetryAfterCrashTest = init.then(sendOnePC(0)).then(applyOnePC(one))
     .then(drop(response(one, event("oneCommitted", 1, 1, 2))))
     .then(crash("storage")).then(restart("storage")).then(synchronizeStorage).then(ready("storage"))
@@ -239,11 +244,12 @@ module faultOnePC {
 }
 
 module faultOneFallback {
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "one", READ_TIMESTAMP = 0,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "one", READ_TIMESTAMP = 0,
     TS_LIMIT = 1, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 0,
     FAULT_ACTORS = Set(), ENABLED = Set("prewrite", "commit")).* from "../models/faults"
   pure val one = { kind: "onePC", actor: "coordinator", epoch: 0, attempt: 0,
-    key: 1, ts: 0, flag: false, status: "request" }
+    key: 1, ts: 0, flag: false, status: "request", secondaries: Set() }
   run fallbackReplyRequiredTest = init.then(sendOnePC(0)).then(applyOnePC(one))
     .expect(not(allPrewritesReceived) and safety).then(chooseCommit(2).fail())
   run fallbackReplyDeliveredTest = init.then(sendOnePC(0)).then(applyOnePC(one))
@@ -255,7 +261,8 @@ module faultOneFallback {
 // persisted and their messages lost. It excludes unrelated preparation packet
 // subsets while exhaustively exploring subsequent recovery and resolver restart.
 module faultRecovery {
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 0,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 0,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("resolver"), ENABLED = Set("prewrite", "commit", "recovery")) as model from "../models/faults"
   var prefix: int
@@ -263,7 +270,7 @@ module faultRecovery {
   action step = if (prefix < 8) {
     val k = if (prefix < 4) 1 else 2
     val request = { kind: "prewrite", actor: "coordinator", epoch: 0, attempt: 0,
-      key: k, ts: 0, flag: true, status: "request" }
+      key: k, ts: 0, flag: true, status: "request", secondaries: Set() }
     all {
       if (prefix == 0 or prefix == 4) model::sendPrewrite(k, 0)
       else if (prefix == 1 or prefix == 5) model::applyPrewrite(request)

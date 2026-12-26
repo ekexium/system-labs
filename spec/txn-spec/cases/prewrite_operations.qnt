@@ -2,8 +2,9 @@
 // reachable schedules; explicit dirty fixtures below check repair postconditions
 // and do not claim safety held before the repair command.
 module prewriteOperationCases {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)), MODE = Map(1 -> "async"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> Set(1, 2)), MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 5).* from "../models/txn"
 
   action preparedBoth = init.then(prewrite(1, 1)).then(receivePrewrite(1, 1))
@@ -18,9 +19,9 @@ module prewriteOperationCases {
     maxRead: Map(1 -> 3, 2 -> 3) }
   action dirtyCommitFixture = s' = { ...initialState,
     writes: Set((1, 1, 2), (1, 2, 2)), decisions: Set((1, 2)),
-    locks: Map(1 -> empty, 2 -> { owner: 1, phase: "prewrite", min: 4, fu: 0, async: true }) }
+    locks: Map(1 -> empty, 2 -> { owner: 1, phase: "prewrite", min: 4, fu: 0, async: true, secondaries: Set() }) }
   action dirtyRollbackFixture = s' = { ...initialState, rollback: Set((1, 2)),
-    locks: Map(1 -> empty, 2 -> { owner: 1, phase: "prewrite", min: 4, fu: 0, async: true }) }
+    locks: Map(1 -> empty, 2 -> { owner: 1, phase: "prewrite", min: 4, fu: 0, async: true, secondaries: Set() }) }
 
   run freshRequestPersistsTest = init
     .expect(prewriteOperation(1, 1, true, 3).reply == ev("asyncAck", 1, 1, 3))
@@ -85,10 +86,11 @@ module prewriteOperationCases {
 // Independent storage-context fixtures distinguish exact (start_ts,key) lookup
 // from latest-version lookup, and own-lock cleanup from deleting a foreign lock.
 module prewriteOwnershipCases {
-  import txn(TXNS = Set(1, 3), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1, 3 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 3 -> Set(2)), MODE = Map(1 -> "async", 3 -> "2pc"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 3), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1, 3 -> 2),
+    MUTATIONS = Map(1 -> Set(1, 2), 3 -> Set(2)), MODE = Map(1 -> "async", 3 -> "2pc"), PESS = Set(),
     SAME_REGION = true, READ_TS = 5, LIMIT = 5, MAX_TS = 6).* from "../models/txn"
-  pure val foreign = { owner: 3, phase: "prewrite", min: 4, fu: 0, async: false }
+  pure val foreign = { owner: 3, phase: "prewrite", min: 4, fu: 0, async: false, secondaries: Set() }
   action committedWithForeignLock = s' = { ...initialState,
     writes: Set((1, 1, 2), (1, 2, 2)), decisions: Set((1, 2)),
     locks: Map(1 -> empty, 2 -> foreign) }
@@ -126,10 +128,11 @@ module prewriteOwnershipCases {
 // repeated requests may vary mode and lower bound, but cannot alter terminal
 // records or the foreign lock. This is distinct from whole-protocol reachability.
 module prewriteOwnershipInvariant {
-  import txn(TXNS = Set(1, 3), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1, 3 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 3 -> Set(2)), MODE = Map(1 -> "async", 3 -> "2pc"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 3), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1, 3 -> 2),
+    MUTATIONS = Map(1 -> Set(1, 2), 3 -> Set(2)), MODE = Map(1 -> "async", 3 -> "2pc"), PESS = Set(),
     SAME_REGION = true, READ_TS = 5, LIMIT = 5, MAX_TS = 6) as model from "../models/txn"
-  pure val foreign = { owner: 3, phase: "prewrite", min: 4, fu: 0, async: false }
+  pure val foreign = { owner: 3, phase: "prewrite", min: 4, fu: 0, async: false, secondaries: Set() }
   var wasCommitted: bool
   var lastReply: model::Evidence
   var lastAsync: bool

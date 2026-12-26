@@ -1,8 +1,9 @@
 // Queries over the unchanged txn.qnt. A violation of notTarget is a witness.
 module sameCommitTs {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1), 2 -> Set(2)),
+    MUTATIONS = Map(1 -> Set(1), 2 -> Set(2)),
     MODE = Map(1 -> "async", 2 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 3, MAX_TS = 3).* from "../models/txn"
   val target = committed(1, 1) and committed(2, 2)
@@ -15,8 +16,9 @@ module sameCommitTs {
 }
 
 module pendingSecondary {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
-    PRIMARY = Map(1 -> 1), WRITES = Map(1 -> Set(1, 2)),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
+    PRIMARY = Map(1 -> 1), MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "2pc"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   val target = committed(1, 1) and prepared(1, 2) and not(committed(1, 2))

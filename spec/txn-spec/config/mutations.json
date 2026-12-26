@@ -68,7 +68,7 @@
     "file": "models/txn.qnt",
     "module": "onePC",
     "invariant": "recoverable",
-    "before": "writes: s.writes.union(participants(t).map(k => (t, k, n))), // MUTATION: 1PC atomic batch",
+    "before": "writes: s.writes.union(dataKeys(t).map(k => (t, k, n))), // MUTATION: 1PC atomic batch",
     "after": "writes: s.writes.union(Set((t, p(t), n))), // MUTATION: 1PC atomic batch"
   },
   {
@@ -168,8 +168,8 @@
     "file": "models/txn.qnt",
     "module": "asyncThreeKeys",
     "invariant": "recoverable",
-    "before": "val rs = participants(t).exclude(Set(p(t))).map(k => s.reports.get((t, k)))",
-    "after": "val rs = Set(s.reports.get((t, maximum(participants(t).exclude(Set(p(t)))))))"
+    "before": "val rs = recoveryKeys(t).map(k => s.reports.get((t, k)))",
+    "after": "val rs = Set(s.reports.get((t, maximum(recoveryKeys(t)))))"
   },
   {
     "name": "fault_durable_writes",
@@ -267,5 +267,60 @@
     "invariant": "outcomeReplyCorrect",
     "before": "val r = ev(\"rejected\", t, k, 0)",
     "after": "val r = ev(\"syncAck\", t, k, 0)"
+  },
+  {
+    "name": "check_only_async_admission",
+    "file": "models/txn.qnt",
+    "before": "def asyncEligible(t) = ALLOW_CHECK_ASYNC or checkKeys(t) == Set()",
+    "after": "def asyncEligible(t) = true",
+    "instance_file": "cases/check_not_exists.qnt",
+    "module": "checkCandidate",
+    "invariant": "checkCommitValid",
+    "kind": "protection",
+    "source": "pingcap/tidb#69832"
+  },
+  {
+    "name": "client_result_forgets_conflict",
+    "file": "models/txn.qnt",
+    "before": "compatible: previous.compatible and compatible",
+    "after": "compatible: compatible",
+    "instance_file": "cases/client_results.qnt",
+    "module": "clientResultCommitted",
+    "invariant": "safety",
+    "kind": "observer",
+    "source": "client outcome contract"
+  },
+  {
+    "name": "client_result_unknown_aborts",
+    "file": "models/txn.qnt",
+    "before": "aborted: previous.aborted or kind == \"aborted\",",
+    "after": "aborted: previous.aborted or kind == \"aborted\" or kind == \"unknown\",",
+    "instance_file": "cases/client_results.qnt",
+    "module": "clientResultCommitted",
+    "invariant": "safety",
+    "kind": "observer",
+    "source": "Unknown is not a definite abort"
+  },
+  {
+    "name": "client_result_ignores_commit_ts",
+    "file": "models/txn.qnt",
+    "before": "previous.commit == 0 or previous.commit == n",
+    "after": "true",
+    "instance_file": "cases/client_results.qnt",
+    "module": "clientResultCommitted",
+    "invariant": "safety",
+    "kind": "observer",
+    "source": "retain first commit result"
+  },
+  {
+    "name": "client_result_ignores_stored_timestamps",
+    "file": "models/txn.qnt",
+    "before": "and storedTimestampsMatch(d._1, d._2)",
+    "after": "",
+    "instance_file": "cases/client_results.qnt",
+    "module": "clientResultConflictingWrite",
+    "invariant": "safety",
+    "kind": "observer",
+    "source": "client/storage timestamp agreement"
   }
 ]

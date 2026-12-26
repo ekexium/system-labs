@@ -50,3 +50,7 @@ npm run sources -- scan --repo client-go --head master
 Temporal checks and negative controls for a single ordinary prewrite request are described in [progress.md](progress.md). `temporal_pass` and `temporal_counterexample` are explicitly distinct from finite-path runs, safety results, and tool errors. Passing the weak-storage or eventual-any-reply controls does not count as a complete candidate-model pass. This is not a liveness proof for entire TiKV transactions.
 
 Conditional progress for batch async recovery is described separately in [batch-resolution.md](batch-resolution.md). The same storage safety properties can remain true throughout an infinite lock-cleanup loop, so the checks also require the caller to eventually acquire the lock and retain fairness and faulty-handler controls.
+
+## Client result observer
+
+The shared outcome summary is checked against the independent allowed-outcome intersection oracle in cases/client_results.qnt. The oracle deliberately supplies both valid and invalid observations: its own safety means that the summary and predicates classify them correctly, not that all supplied observations are legitimate client behavior. Protocol profiles separately generate outcome observations from coordinator/status evidence. Unknown is neutral, and failureAtomic remains part of clientStorageConsistent. See [scope](client-results.md).

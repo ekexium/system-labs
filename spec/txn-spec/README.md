@@ -26,6 +26,8 @@ artifacts/   Generated reports and raw evidence, not source specifications
 | Late prewrite and terminal-state repair | [Local contract](models/prewrite_contract.qnt), [product instances](cases/prewrite_recovery.qnt), [operation checks](cases/prewrite_operations.qnt) |
 | DoConstraintCheck, incorrect rejection, and conditional progress | [Response and liveness explanation](docs/progress.md), [model](models/constraints.qnt) |
 | Batch cleanup of a determined transaction and caller progress | [Batch recovery explanation](docs/batch-resolution.md), [model](models/batch_resolution.qnt) |
+| Client results, Unknown and storage agreement | [Result contract](docs/client-results.md), [observer checks](cases/client_results.qnt) |
+| Check-only operations, failure results, and async recovery | [Scope and evidence](docs/check-not-exists.md), [finite cases](cases/check_not_exists.qnt) |
 | Which complexity can be removed | [Ablation analysis](docs/ablation.md) |
 
 ## Running the checks

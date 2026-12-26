@@ -32,9 +32,19 @@ module snapshot2PC {
     .then(startCommit(1)).then(prepare(1, 1)).then(prepare(1, 2)).then(receive(1, 1)).then(receive(1, 2))
     .then(request(1, 2)).then(applyCommit(1, 1, 2)).then(timeoutCommit(1))
     .then(query(1)).then(applyResolve(1, 2, 2)).then(applyCommit(1, 2, 2))
-    .expect(safety and h.unknown.contains(1) and h.success == Set())
+    .expect(safety and observedResults.get(1).commit == 0 and not(observedResults.get(1).aborted))
     .then(openReader(10, 3)).then(announce(10, 1)).then(readValue(10, 1))
     .expect(safety and h.returned.contains({ reader: 10, ts: 3, key: 1, value: 1, own: false }))
+
+  run unknownThenConfirmedSuccessTest = init.then(begin(1)).then(bufferWrite(1, 1)).then(bufferWrite(1, 2))
+    .then(startCommit(1)).then(prepare(1, 1)).then(prepare(1, 2)).then(receive(1, 1)).then(receive(1, 2))
+    .then(request(1, 2)).then(applyCommit(1, 1, 2)).then(timeoutCommit(1)).then(query(1))
+    .then(commitOK(1, 2)).then(timeoutCommit(1)).then(commitOK(1, 2))
+    .expect(safety and successfulResults == Set((1, 2)))
+
+  run unknownThenConfirmedAbortTest = init.then(begin(1)).then(bufferWrite(1, 1)).then(bufferWrite(1, 2))
+    .then(startCommit(1)).then(timeoutCommit(1)).then(abort(1)).then(commitFailed(1)).then(timeoutCommit(1))
+    .expect(safety and observedResults.get(1).aborted and successfulResults == Set())
 }
 
 module snapshotAsync {
@@ -60,7 +70,7 @@ module snapshotAsync {
     .then(decide(1)).then(commitOK(1, 4)).then(openReader(11, 4)).then(announce(11, 2))
     .then(applyCommit(1, 2, 4)).then(readValue(11, 2))
     .then(applyCommit(1, 1, 4)).then(announce(11, 1)).then(readValue(11, 1)).then(readValue(10, 1))
-    .expect(safety and h.success.contains((1, 4))
+    .expect(safety and successfulResults.contains((1, 4))
       and h.returned.contains({ reader: 10, ts: 2, key: 1, value: 0, own: false })
       and h.returned.contains({ reader: 11, ts: 4, key: 2, value: 1, own: false }))
 }

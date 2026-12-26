@@ -10,8 +10,9 @@ module batchResolution {
   pure val primary = 1
   pure val secondaries = Set(2, 3)
   pure val target = if (TERMINAL_KEY == 2) 3 else 2
-  import txn(TXNS = Set(1, 3), KEYS = Set(1, 2, 3),
-    PRIMARY = Map(1 -> 1, 3 -> target), WRITES = Map(1 -> Set(1, 2, 3), 3 -> Set(target)),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 3), KEYS = Set(1, 2, 3),
+    PRIMARY = Map(1 -> 1, 3 -> target), MUTATIONS = Map(1 -> Set(1, 2, 3), 3 -> Set(target)),
     MODE = Map(1 -> "async", 3 -> "2pc"), PESS = Set(3), SAME_REGION = true,
     READ_TS = 0, LIMIT = 4, MAX_TS = 4) as core from "./txn"
 

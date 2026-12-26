@@ -5,8 +5,9 @@
 // lost. A duplicate async request must still return min_commit_ts=0.
 // mutations.json restores the historical nonzero reply and must fail recoverable.
 module historicalFallback {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)), MODE = Map(1 -> "async"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2), PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> Set(1, 2)), MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 1, MAX_TS = 4).* from "../models/txn"
   run tikv9884LostFallbackRepliesTest = init.then(prewrite(1, 1)).then(prewrite(1, 2))
     .expect(not(allReplies(1)) and not(fallbackKnown(1)))
@@ -21,9 +22,10 @@ module historicalFallback {
 }
 
 module twoPC {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "2pc"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run completeCommitTest = init.then(prewrite(1, 1)).then(receivePrewrite(1, 1)).then(prewrite(1, 2)).then(receivePrewrite(1, 2))
@@ -61,9 +63,10 @@ module twoPC {
 }
 
 module asyncCommit {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run secondaryFirstTest = init.then(prewrite(1, 1)).then(receivePrewrite(1, 1)).then(prewrite(1, 2)).then(receivePrewrite(1, 2))
@@ -83,9 +86,10 @@ module asyncCommit {
 }
 
 module asyncFallback {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 2, MAX_TS = 4).* from "../models/txn"
   run mixedFlagsCommitTest = init.then(prewrite(1, 1)).then(receivePrewrite(1, 1)).then(openSnapshot)
@@ -107,9 +111,10 @@ module asyncFallback {
 }
 
 module onePC {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "one"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run atomicBatchTest = init.then(onePC(1)).expect(safety and s.writes.size() == 2)
@@ -118,9 +123,10 @@ module onePC {
 }
 
 module oneFallback {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "one"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 1, MAX_TS = 4).* from "../models/txn"
   run serverFallbackTest = init.then(onePC(1)).then(receivePrewrite(1, 1)).then(receivePrewrite(1, 2)).expect(s.mode.get(1) == "2pc")
@@ -129,9 +135,10 @@ module oneFallback {
 }
 
 module splitOnePC {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "one"), PESS = Set(),
     SAME_REGION = false, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run regionSplitFallbackTest = init.then(splitFallback(1)).then(prewrite(1, 1)).then(receivePrewrite(1, 1))
@@ -140,9 +147,10 @@ module splitOnePC {
 }
 
 module pessimistic {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "2pc"), PESS = Set(1),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run lockConversionTest = init.then(acquire(1, 1, 1)).then(acquire(1, 2, 1))
@@ -152,9 +160,10 @@ module pessimistic {
 }
 
 module pessAsync {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "async"), PESS = Set(1),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run pessimisticAsyncTest = init.then(acquire(1, 1, 1)).then(acquire(1, 2, 2))
@@ -163,9 +172,10 @@ module pessAsync {
 }
 
 module pessOnePC {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2)),
     MODE = Map(1 -> "one"), PESS = Set(1),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run pessimisticOnePCTest = init.then(acquire(1, 1, 1)).then(acquire(1, 2, 2))
@@ -173,17 +183,19 @@ module pessOnePC {
 }
 
 module conflict2PC {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "2pc", 2 -> "2pc"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
 
 module mixedAsync {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "2pc", 2 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run cleanupOtherOwnerTest = init.then(abortPrimary(1)).then(prewrite(2, 1)).then(receivePrewrite(2, 1))
@@ -192,40 +204,45 @@ module mixedAsync {
 }
 
 module mixedOne {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "2pc", 2 -> "one"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
 
 module asyncPair {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "async", 2 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
 
 module asyncOne {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "async", 2 -> "one"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
 
 module onePair {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
     PRIMARY = Map(1 -> 1, 2 -> 2),
-    WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+    MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "one", 2 -> "one"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
 
 module pessConflict {
-  import txn(TXNS = Set(1, 2), KEYS = Set(1, 2),
-    PRIMARY = Map(1 -> 1, 2 -> 2), WRITES = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1, 2), KEYS = Set(1, 2),
+    PRIMARY = Map(1 -> 1, 2 -> 2), MUTATIONS = Map(1 -> Set(1, 2), 2 -> Set(1, 2)),
     MODE = Map(1 -> "2pc", 2 -> "async"), PESS = Set(2),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
 }
@@ -234,8 +251,9 @@ module pessConflict {
 // Sources: client-go lock_resolver.go addKeys/checkSecondaries and TiKV
 // check_secondary_locks.rs check_status_from_lock/check_determined_txn_status.
 module asyncThreeKeys {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 0, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run missingThenLockedTest = init.then(prewrite(1, 1)).then(prewrite(1, 3))
     .then(checkSecondary(1, 2)).then(checkSecondary(1, 3)).then(recoverAsync(1))
@@ -256,8 +274,9 @@ module asyncThreeKeys {
 
 // A snapshot can raise one secondary's bound without raising the other.
 module asyncThreeKeysSnapshot {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 4, MAX_TS = 4).* from "../models/txn"
   run allLockedUnequalBoundsTest = init.then(prewrite(1, 1)).then(prewrite(1, 3))
     .then(openSnapshot).then(announceRead(2)).then(prewrite(1, 2))
@@ -280,8 +299,9 @@ module asyncThreeKeysSnapshot {
 }
 
 module asyncThreeKeysFallback {
-  import txn(TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
-    WRITES = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = Set(1), KEYS = Set(1, 2, 3), PRIMARY = Map(1 -> 1),
+    MUTATIONS = Map(1 -> Set(1, 2, 3)), MODE = Map(1 -> "async"), PESS = Set(),
     SAME_REGION = true, READ_TS = 3, LIMIT = 2, MAX_TS = 4).* from "../models/txn"
   run syncAndAsyncReportsTest = init.then(prewrite(1, 1)).then(prewrite(1, 3))
     .then(openSnapshot).then(announceRead(2)).then(prewrite(1, 2))

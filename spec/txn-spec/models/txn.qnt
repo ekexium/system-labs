@@ -4,7 +4,12 @@ module txn {
   const TXNS: Set[int]
   const KEYS: Set[int]
   const PRIMARY: int -> int
-  const WRITES: int -> Set[int]
+  const MUTATIONS: int -> Set[int]
+  // Sparse operation overrides: legacy instances explicitly bind an empty map
+  // and retain Put semantics. Only Put and CheckNotExists are modeled here.
+  const OP_TYPES: (int, int) -> str
+  const INITIAL_PRESENT: Set[int]
+  const ALLOW_CHECK_ASYNC: bool
   const MODE: int -> str
   const PESS: Set[int]
   const SAME_REGION: bool
@@ -14,16 +19,29 @@ module txn {
 
   assume validConfig = all {
     TXNS.size() > 0, TXNS.forall(t => t > 0 and t < MAX_TS),
-    PRIMARY.keys() == TXNS, WRITES.keys() == TXNS, MODE.keys() == TXNS,
+    PRIMARY.keys() == TXNS, MUTATIONS.keys() == TXNS, MODE.keys() == TXNS,
     PESS.subseteq(TXNS), KEYS.size() > 0,
-    TXNS.forall(t => WRITES.get(t).contains(PRIMARY.get(t)) and WRITES.get(t).subseteq(KEYS)
+    TXNS.forall(t => MUTATIONS.get(t).contains(PRIMARY.get(t)) and MUTATIONS.get(t).subseteq(KEYS)
       and Set("2pc", "async", "one").contains(MODE.get(t))),
+    INITIAL_PRESENT.subseteq(KEYS),
+    OP_TYPES.keys().forall(tk => TXNS.contains(tk._1) and MUTATIONS.get(tk._1).contains(tk._2)
+      and Set("put", "checkNotExists").contains(OP_TYPES.get(tk))
+      and (OP_TYPES.get(tk) == "checkNotExists").implies(not(PESS.contains(tk._1)))),
+    TXNS.forall(t => not(OP_TYPES.keys().contains((t, PRIMARY.get(t)))) or
+      OP_TYPES.get((t, PRIMARY.get(t))) == "put"),
+    // Existing values are fixed background data, not active writers in this
+    // profile. Their presence is observed by checks, never guessed from value 0.
+    TXNS.forall(t => INITIAL_PRESENT.intersect(MUTATIONS.get(t)).forall(k =>
+      OP_TYPES.keys().contains((t, k)) and OP_TYPES.get((t, k)) == "checkNotExists")),
     READ_TS >= 0, READ_TS <= MAX_TS, LIMIT > 0,
   }
 
   // State: durable MVCC records, actor observations, and property-only history.
-  type Lock = { owner: int, phase: str, min: int, fu: int, async: bool }
-  type Evidence = { kind: str, t: int, k: int, ts: int }
+  type Lock = { owner: int, phase: str, min: int, fu: int, async: bool, secondaries: Set[int] }
+  type Evidence = { kind: str, t: int, k: int, ts: int, secondaries: Set[int] }
+  // Exact compact summary of classified transaction-result observations.
+  // Unknown adds no restriction. A contradiction is remembered permanently.
+  type ClientOutcome = { commit: int, aborted: bool, compatible: bool }
   type State = {
     locks: int -> Lock,
     writes: Set[(int, int, int)], rollback: Set[(int, int)],
@@ -37,17 +55,44 @@ module txn {
     observedPrimary: int -> Evidence,
     clock: int, maxRead: int -> int, snapshot: bool, reads: Set[(int, int)],
     // Ghost history: properties only; no protocol guard reads this field.
-    decisions: Set[(int, int)],
+    decisions: Set[(int, int)], clientResults: int -> ClientOutcome,
   }
   var s: State
 
   // Predicates and timestamp/lock helpers.
-  pure val empty = { owner: 0, phase: "none", min: 0, fu: 0, async: false }
-  pure def ev(kind, t, k, ts) = { kind: kind, t: t, k: k, ts: ts }
+  pure val empty: Lock = { owner: 0, phase: "none", min: 0, fu: 0, async: false, secondaries: Set() }
+  pure def ev(kind: str, t: int, k: int, ts: int): Evidence = { kind: kind, t: t, k: k, ts: ts, secondaries: Set() }
+  pure val noClientResult: ClientOutcome = { commit: 0, aborted: false, compatible: true }
   pure def max2(a, b) = if (a > b) a else b
   pure def maximum(xs) = xs.fold(0, (a, b) => max2(a, b))
   def p(t) = if (TXNS.contains(t)) PRIMARY.get(t) else 0
-  def participants(t) = WRITES.get(t)
+  def participants(t) = MUTATIONS.get(t)
+  def operation(t, k) = if (OP_TYPES.keys().contains((t, k))) OP_TYPES.get((t, k)) else "put"
+  def dataKeys(t) = participants(t).filter(k => operation(t, k) == "put")
+  def checkKeys(t) = participants(t).exclude(dataKeys(t))
+  def asyncEligible(t) = ALLOW_CHECK_ASYNC or checkKeys(t) == Set()
+  def requestedMode(t) = if (MODE.get(t) == "async" and not(asyncEligible(t))) "2pc" else MODE.get(t)
+  def initialAsync(t) = asyncEligible(t) and (MODE.get(t) == "async" or (MODE.get(t) == "one" and not(SAME_REGION)))
+  def asyncSecondaries(t) = dataKeys(t).exclude(Set(p(t)))
+  val returnedCommits = TXNS.filter(t => s.clientResults.get(t).commit > 0)
+    .map(t => (t, s.clientResults.get(t).commit))
+  // Observation only: callers classify txn outcomes, not arbitrary RPC errors.
+  // This function never reads protocol/storage state to accept a report.
+  def clientResultState(t: int, kind: str, n: int): State = {
+    val previous = s.clientResults.get(t)
+    val compatible = if (kind == "committed") n > 0 and not(previous.aborted)
+        and (previous.commit == 0 or previous.commit == n)
+      else if (kind == "aborted") previous.commit == 0
+      else kind == "unknown"
+    { ...s, clientResults: s.clientResults.set(t, {
+      commit: if (kind == "committed" and previous.commit == 0) n else previous.commit,
+      aborted: previous.aborted or kind == "aborted",
+      compatible: previous.compatible and compatible }) }
+  }
+  def failed(t) = s.received.exists(m => m.t == t and m.kind == "alreadyExists")
+  def existsAt(k, ts) = INITIAL_PRESENT.contains(k) or s.writes.exists(w => w._2 == k and w._3 <= ts)
+  // Logical operation validity is independent of response receipt and recovery.
+  def conditionsHold(t) = checkKeys(t).forall(k => not(existsAt(k, t)))
   def own(t, k) = s.locks.get(k).owner == t
   def prepared(t, k) = own(t, k) and s.locks.get(k).phase == "prewrite"
   def committed(t, k) = s.writes.exists(w => w._1 == t and w._2 == k)
@@ -78,11 +123,11 @@ module txn {
   // Initialization and pessimistic locking.
   val initialState = {
     locks: KEYS.mapBy(_ => empty), writes: Set(), rollback: Set(), wire: Set(), received: Set(),
-    mode: MODE, candidate: TXNS.mapBy(_ => 0),
+    mode: TXNS.mapBy(t => requestedMode(t)), candidate: TXNS.mapBy(_ => 0),
     reports: tuples(TXNS, KEYS).mapBy(tk => ev("none", tk._1, tk._2, 0)),
     observedPrimary: TXNS.mapBy(t => ev("none", t, p(t), 0)),
     clock: maximum(TXNS), maxRead: KEYS.mapBy(_ => maximum(TXNS)),
-    snapshot: false, reads: Set(), decisions: Set(),
+    snapshot: false, reads: Set(), decisions: Set(), clientResults: TXNS.mapBy(_ => noClientResult),
   }
   action init = s' = initialState
 
@@ -92,7 +137,7 @@ module txn {
     s.locks.get(k).owner == 0, latest(k) <= n,
     not(committed(t, k)), not(s.rollback.contains((t, k))),
     s' = { ...s, clock: max2(s.clock, n),
-      locks: s.locks.set(k, { owner: t, phase: "pessimistic", min: 0, fu: n, async: false }) },
+      locks: s.locks.set(k, { owner: t, phase: "pessimistic", min: 0, fu: n, async: false, secondaries: Set() }) },
   }
   // Pessimistic expiration/statement rollback unlocks without deciding the txn.
   // It cannot remove a prewrite lock; stale epochs are checked in contracts.qnt.
@@ -107,11 +152,12 @@ module txn {
     val n = max2(minTs(t, k), requestMin)
     val a = requestedAsync and n <= LIMIT
     { ...s, locks: s.locks.set(k, { owner: t, phase: "prewrite", min: n,
-        fu: s.locks.get(k).fu, async: a }),
+        fu: s.locks.get(k).fu, async: a,
+        secondaries: if (a and k == p(t)) asyncSecondaries(t) else Set() }),
       wire: s.wire.union(Set(ev(if (a) "asyncAck" else "syncAck", t, k, if (a) n else 0))) }
   }
-  def canPrepare(t, k) = participants(t).contains(k) and s.mode.get(t) != "one"
-    and eligible(t, k) and minTs(t, k) <= MAX_TS
+  def canPrepare(t, k) = participants(t).contains(k) and s.mode.get(t) != "one" and not(failed(t))
+    and eligible(t, k) and (operation(t, k) == "checkNotExists" or minTs(t, k) <= MAX_TS)
   // DESIGN CANDIDATE: exact per-key durable terminal records dominate every
   // prewrite request, including a delayed initial SKIP request after cache loss.
   // Lookup and an optional removal of this transaction's stale lock are one
@@ -131,7 +177,17 @@ module txn {
     val resurrect = not(checkDurable) and c > 0 and not(rolledBack) and
       not(retry) and not(cached) and policy == "skip" and s.locks.get(k).owner == 0 and
       n <= MAX_TS and (not(requestedAsync) or n <= LIMIT)
-    if (not(checkDurable) and prepared(t, k)) prewriteExistingOperation(t, k, requestedAsync)
+    if (operation(t, k) == "checkNotExists") {
+      val reply = if (rolledBack or not(eligible(t, k))) ev("rejected", t, k, 0)
+        else if (existsAt(k, t)) ev("alreadyExists", t, k, 0)
+        else ev(if (requestedAsync) "asyncAck" else "syncAck", t, k,
+          if (requestedAsync) max2(t + 1, requestMin) else 0)
+      { nextState: { ...s, wire: s.wire.union(Set(reply)),
+          // CheckNotExists publishes its read timestamp, but persists no lock,
+          // value, or rollback proof. Background initial values never change.
+          maxRead: if (reply.kind == "asyncAck" or reply.kind == "syncAck")
+            s.maxRead.set(k, max2(s.maxRead.get(k), t)) else s.maxRead }, reply: reply }
+    } else if (not(checkDurable) and prepared(t, k)) prewriteExistingOperation(t, k, requestedAsync)
     else if (resurrect) prewriteFreshOperation(t, k, requestedAsync, requestMin)
     else if (c > 0) {
       // min_commit_ts carries the existing commit timestamp for async requests;
@@ -166,13 +222,13 @@ module txn {
   // An already sent request retains its async flag even after client fallback.
   action prewrite(t, k) = all {
     canPrepare(t, k),
-    s' = prewriteState(t, k, MODE.get(t) == "async" or
-      (MODE.get(t) == "one" and not(SAME_REGION))),
+    s' = if (operation(t, k) == "put") prewriteState(t, k, initialAsync(t))
+      else prewriteOperation(t, k, initialAsync(t), 0).nextState,
   }
   // New requests constructed after fallback can instead use ordinary prewrite.
   action prewriteSync(t, k) = all {
     canPrepare(t, k), s.mode.get(t) == "2pc", MODE.get(t) != "2pc", fallbackKnown(t),
-    s' = prewriteState(t, k, false),
+    s' = prewriteOperation(t, k, false, 0).nextState,
   }
   // Retry uses the persisted async flag, not the request's desired mode.
   action retryPrewrite(t, k) = all {
@@ -184,14 +240,13 @@ module txn {
     ev(if (requestedAsync and n > 0) "asyncAck" else "syncAck", t, k,
       if (requestedAsync) n else 0)
   }
-  def retryReply(t, k) = retryReplyForRequest(t, k,
-    MODE.get(t) == "async" or (MODE.get(t) == "one" and not(SAME_REGION)))
+  def retryReply(t, k) = retryReplyForRequest(t, k, initialAsync(t))
   // Coordinator: receive evidence, choose a mode and a commit timestamp.
   // Choosing no receive models a delayed/lost response, even after persistence.
   // Repeated identical replies need no packet ID: they carry identical evidence.
   action receivePrewrite(t, k) = {
     nondet reply = s.wire.filter(m => m.t == t and m.k == k and
-      (m.kind == "asyncAck" or m.kind == "syncAck")).oneOf()
+      Set("asyncAck", "syncAck", "alreadyExists").contains(m.kind)).oneOf()
     s' = { ...s, received: s.received.union(Set(reply)) }
   }
   // Client fallback does not change the flags on already persisted locks.
@@ -201,24 +256,26 @@ module txn {
   }
   action splitFallback(t) = all {
     s.mode.get(t) == "one", not(SAME_REGION),
-    s' = { ...s, mode: s.mode.set(t, "async") },
+    s' = { ...s, mode: s.mode.set(t, if (asyncEligible(t)) "async" else "2pc") },
   }
   // All mutations in a 1PC request share one atomic Region batch.
   action onePC(t) = onePCWithMin(t, 0)
   action onePCWithMin(t, requestMin) = {
-    val n = max2(maximum(participants(t).map(k => minTs(t, k))), requestMin)
+    val n = max2(maximum(dataKeys(t).map(k => minTs(t, k))), requestMin)
     all {
       s.mode.get(t) == "one", SAME_REGION, participants(t).forall(k => eligible(t, k)), n <= MAX_TS,
-      if (n <= LIMIT)
+      if (not(conditionsHold(t)))
+        s' = { ...s, wire: s.wire.union(checkKeys(t).filter(k => existsAt(k, t)).map(k => ev("alreadyExists", t, k, 0))) }
+      else if (n <= LIMIT)
         s' = { ...s,
           locks: KEYS.mapBy(k => if (participants(t).contains(k)) empty else s.locks.get(k)),
-          writes: s.writes.union(participants(t).map(k => (t, k, n))), // MUTATION: 1PC atomic batch
+          writes: s.writes.union(dataKeys(t).map(k => (t, k, n))), // MUTATION: 1PC atomic batch
           decisions: s.decisions.union(Set((t, n))),
           wire: s.wire.union(Set(ev("committed", t, p(t), n))) }
       else
         s' = { ...s, mode: s.mode.set(t, "2pc"),
-          locks: KEYS.mapBy(k => if (participants(t).contains(k))
-            { owner: t, phase: "prewrite", min: n, fu: s.locks.get(k).fu, async: false }
+          locks: KEYS.mapBy(k => if (dataKeys(t).contains(k))
+            { owner: t, phase: "prewrite", min: n, fu: s.locks.get(k).fu, async: false, secondaries: Set() }
             else s.locks.get(k)),
           wire: s.wire.union(participants(t).map(k => ev("syncAck", t, k, 0))) },
     }
@@ -226,6 +283,7 @@ module txn {
   // Fresh TSO follows all prewrite replies. A pushed bound can require retry.
   action requestCommit(t, n) = all {
     s.mode.get(t) == "2pc", allReplies(t), // MUTATION: prepare barrier
+    not(failed(t)),
     s.candidate.get(t) == 0 or has("expired", t, p(t), s.candidate.get(t)),
     n > s.clock, n <= MAX_TS,
     s' = { ...s, clock: n, candidate: s.candidate.set(t, n),
@@ -241,16 +299,16 @@ module txn {
     val acks = s.received.filter(m => m.t == t and m.kind == "asyncAck")
     val n = maximum(acks.map(m => m.ts)) // MUTATION: all participant bounds
     all {
-      s.mode.get(t) == "async", s.candidate.get(t) == 0,
+      s.mode.get(t) == "async", s.candidate.get(t) == 0, not(failed(t)),
       participants(t).forall(k => acks.exists(m => m.k == k)), not(fallbackKnown(t)),
       s' = { ...s, candidate: s.candidate.set(t, n),
         decisions: s.decisions.union(Set((t, n))),
-        wire: s.wire.union(participants(t).map(k => ev("commit", t, k, n))) },
+        wire: s.wire.union(dataKeys(t).map(k => ev("commit", t, k, n))) },
     }
   }
   action commit(t, k, n) = all { has("commit", t, k, n), commitRequest(t, k, n) }
   action commitRequest(t, k, n) = all {
-    participants(t).contains(k), prepared(t, k),
+    dataKeys(t).contains(k), prepared(t, k),
     n >= s.locks.get(k).min, // MUTATION: commit timestamp validation
     n > t,
     s' = { ...s, locks: s.locks.set(k, empty), writes: s.writes.union(Set((t, k, n))),
@@ -270,7 +328,7 @@ module txn {
       wire: s.wire.union(Set(ev("aborted", t, p(t), 0))) },
   }
   action resolve(t, k, n) = all {
-    participants(t).contains(k), k != p(t), has("committed", t, p(t), n), // MUTATION: primary first
+    dataKeys(t).contains(k), k != p(t), has("committed", t, p(t), n), // MUTATION: primary first
     s' = { ...s, wire: s.wire.union(Set(ev("commit", t, k, n))) },
   }
   action rollback(t, k) = all { has("aborted", t, p(t), 0), rollbackRequest(t, k) }
@@ -281,8 +339,9 @@ module txn {
   // Resolver: act on received primary and secondary evidence.
   def primaryEvidence(t) =
     if (committed(t, p(t))) ev("committed", t, p(t), committedTs(t, p(t)))
-    else if (prepared(t, p(t))) ev(if (s.locks.get(p(t)).async) "asyncPrimary" else "syncPrimary",
-      t, p(t), s.locks.get(p(t)).min)
+    else if (prepared(t, p(t))) {
+      ...ev(if (s.locks.get(p(t)).async) "asyncPrimary" else "syncPrimary", t, p(t), s.locks.get(p(t)).min),
+      secondaries: s.locks.get(p(t)).secondaries }
     else if (s.rollback.contains((t, p(t)))) ev("aborted", t, p(t), 0)
     else ev("none", t, p(t), 0)
   action receivePrimaryEvidence(t, reply) = all {
@@ -319,14 +378,15 @@ module txn {
     val r = secondaryEvidence(t, k)
     val primary = recoveryPrimary(t)
     all {
-      participants(t).contains(k), k != p(t), primary.kind == "asyncPrimary",
+      primary.secondaries.contains(k), k != p(t), primary.kind == "asyncPrimary",
       s.reports.get((t, k)).kind == "none",
       s' = { ...secondaryStorageState(t, k), reports: s.reports.set((t, k), r),
         observedPrimary: s.observedPrimary.set(t, primary) },
     }
   }
+  def recoveryKeys(t) = recoveryPrimary(t).secondaries
   def asyncRecoveryEvidence(t) = {
-    val rs = participants(t).exclude(Set(p(t))).map(k => s.reports.get((t, k)))
+    val rs = recoveryKeys(t).map(k => s.reports.get((t, k)))
     val cs = rs.filter(r => r.kind == "committed").map(r => r.ts)
     val abort = rs.exists(r => r.kind == "aborted")
     val n = if (cs.size() > 0) maximum(cs)
@@ -334,7 +394,7 @@ module txn {
     ev(if (abort) "aborted" else "commit", t, p(t), if (abort) 0 else n)
   }
   def asyncRecoveryReady(t) = recoveryPrimary(t).kind == "asyncPrimary" and
-    participants(t).exclude(Set(p(t))).forall(k =>
+    recoveryKeys(t).forall(k =>
       Set("locked", "committed", "aborted").contains(s.reports.get((t, k)).kind))
   action recoverAsync(t) = {
     val reply = asyncRecoveryEvidence(t)
@@ -347,7 +407,7 @@ module txn {
       else
         s' = { ...s, decisions: s.decisions.union(Set((t, reply.ts))),
           observedPrimary: s.observedPrimary.set(t, recoveryPrimary(t)),
-          wire: s.wire.union(participants(t).map(k => ev("commit", t, k, reply.ts))) },
+          wire: s.wire.union(recoveryKeys(t).union(Set(p(t))).map(k => ev("commit", t, k, reply.ts))) },
     }
   }
   action openSnapshot = all {
@@ -372,7 +432,7 @@ module txn {
   }
   def visible(k) = visibleAt(k, READ_TS)
   def expectedAt(k, ts) = {
-    val ds = s.decisions.filter(d => participants(d._1).contains(k) and d._2 <= ts)
+    val ds = s.decisions.filter(d => dataKeys(d._1).contains(k) and d._2 <= ts)
     val n = maximum(ds.map(d => d._2))
     maximum(ds.filter(d => d._2 == n).map(d => d._1))
   }
@@ -387,13 +447,15 @@ module txn {
   }
   def canRead(k) = s.snapshot and readAllowedAt(k, READ_TS)
   action read(k) = all { canRead(k), s' = { ...s, reads: s.reads.union(Set((k, visible(k)))) } }
+  action returnFailure(t) = all { failed(t),
+    s' = clientResultState(t, "aborted", 0) }
   action step = {
     nondet t = TXNS.oneOf()
     nondet k = KEYS.oneOf()
     nondet n = 1.to(MAX_TS).oneOf()
     any {
       acquire(t, k, n), unlockPessimistic(t, k), prewrite(t, k), prewriteSync(t, k), retryPrewrite(t, k), receivePrewrite(t, k), fallback(t),
-      splitFallback(t), onePC(t), requestCommit(t, n), rejectExpired(t, n), decideAsync(t), commit(t, k, n),
+      returnFailure(t), splitFallback(t), onePC(t), requestCommit(t, n), rejectExpired(t, n), decideAsync(t), commit(t, k, n),
       queryCommitted(t), abortPrimary(t), resolve(t, k, n), rollback(t, k),
       checkSecondary(t, k), recoverAsync(t), openSnapshot, announceRead(k), pushMin(t), read(k),
     }
@@ -406,10 +468,11 @@ module txn {
     s.decisions.filter(d => d._1 == t).map(d => d._2).size() <= 1)
   val locksRespectDecisions = TXNS.forall(t => participants(t).forall(k =>
     (committed(t, k) or s.rollback.contains((t, k))).implies(not(own(t, k)))))
-  val recoverable = s.decisions.forall(d => participants(d._1).forall(k => all {
-    not(s.rollback.contains((d._1, k))),
-    committedTs(d._1, k) == d._2 or (prepared(d._1, k) and s.locks.get(k).min <= d._2),
-  }))
+  def commitRecoverable(t, n) = dataKeys(t).forall(k => all {
+    not(s.rollback.contains((t, k))),
+    committedTs(t, k) == n or (prepared(t, k) and s.locks.get(k).min <= n),
+  })
+  val recoverable = s.decisions.forall(d => commitRecoverable(d._1, d._2))
   val justifiedCommit = s.writes.forall(w => s.decisions.contains((w._1, w._3)))
   val durableStatus = s.wire.forall(m =>
     (m.kind == "committed").implies(committedTs(m.t, p(m.t)) == m.ts) and
@@ -419,6 +482,19 @@ module txn {
   // SI first-committer-wins, not serializability: disjoint-write skew is allowed.
   val writeConflict = s.writes.forall(w => PESS.contains(w._1) or not(s.writes.exists(v =>
     v._1 != w._1 and v._2 == w._2 and v._3 > w._1 and v._3 <= w._3)))
-  val safety = all { atomicOutcome, consistentTimestamp, locksRespectDecisions,
+  val checkCommitValid = s.decisions.forall(d => conditionsHold(d._1))
+  val failureAtomic = TXNS.forall(t => s.clientResults.get(t).aborted.implies(
+    not(s.decisions.exists(d => d._1 == t)) and not(s.writes.exists(w => w._1 == t))))
+  val clientResultsConsistent = TXNS.forall(t => s.clientResults.get(t).compatible)
+  // A success requires durable, recoverable evidence now, not merely a possible
+  // future commit. Abort permits pending cleanup but never committed effects.
+  def storedTimestampsMatch(t, n) =
+    s.decisions.filter(d => d._1 == t).forall(d => d._2 == n) and
+    s.writes.filter(w => w._1 == t).forall(w => w._3 == n)
+  val clientStorageConsistent = clientResultsConsistent and failureAtomic and
+    returnedCommits.forall(d => s.decisions.contains(d) and storedTimestampsMatch(d._1, d._2) and commitRecoverable(d._1, d._2))
+  val checkHasNoLock = TXNS.forall(t => checkKeys(t).forall(k => not(own(t, k))))
+  val checkHasNoWrite = s.writes.forall(w => dataKeys(w._1).contains(w._2))
+  val safety = all { checkCommitValid, clientResultsConsistent, clientStorageConsistent, checkHasNoWrite, checkHasNoLock, atomicOutcome, consistentTimestamp, locksRespectDecisions,
     recoverable, justifiedCommit, durableStatus, snapshotConsistent, timestampsValid, writeConflict }
 }

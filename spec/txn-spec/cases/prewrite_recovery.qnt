@@ -5,14 +5,15 @@
 // the source-grounded post-commit initial-request distinction under investigation.
 module prewriteFaultProduct {
   const CHECK_DURABLE: bool
-  import faults(KEY_DOMAIN = Set(1), PROTOCOL = "async", READ_TIMESTAMP = 3,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1), PROTOCOL = "async", READ_TIMESTAMP = 3,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 1, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("storage"), ENABLED = Set("prewrite", "commit", "read")) as m from "../models/faults"
   action init = m::init
   action step = m::stepWithPrewritePolicy(CHECK_DURABLE, "skip")
   val safety = m::safety
   pure val pw = { kind: "prewrite", actor: "coordinator", epoch: 0, attempt: 0,
-    key: 1, ts: 0, flag: true, status: "request" }
+    key: 1, ts: 0, flag: true, status: "request", secondaries: Set() }
   pure val ack = m::response(pw, m::event("asyncAck", 1, 1, 2))
   pure val cm = { ...pw, kind: "commit", ts: 2, flag: false }
   action late = m::applyPrewritePolicy(pw, CHECK_DURABLE, false, m::f.cached, "skip")
@@ -52,12 +53,13 @@ module prewriteFaultCandidate {
 module prewritePartialProduct {
   const CHECK_DURABLE: bool
   const ENABLE_RECOVERY: bool
-  import faults(KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 3,
+  import faults(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    KEY_DOMAIN = Set(1, 2), PROTOCOL = "async", READ_TIMESTAMP = 3,
     TS_LIMIT = 4, TS_BOUND = 4, MAX_ATTEMPTS = 2, MAX_CRASHES = 1,
     FAULT_ACTORS = Set("storage"), ENABLED = Set("commit", "recovery", "read", "prewrite")) as m from "../models/faults"
   var prefix: int
   pure def pw(k, attempt) = { kind: "prewrite", actor: "coordinator", epoch: 0, attempt: attempt,
-    key: k, ts: 0, flag: true, status: "request" }
+    key: k, ts: 0, flag: true, status: "request", secondaries: Set() }
   pure def ack(k, attempt) = m::response(pw(k, attempt), m::event("asyncAck", 1, k, 2))
   pure def cm(actor, k) = { ...pw(k, 0), kind: "commit", actor: actor, ts: 2, flag: false }
   action deliverPrewrite(packet) = m::applyPrewritePolicy(packet, CHECK_DURABLE,

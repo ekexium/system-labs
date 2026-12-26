@@ -10,7 +10,8 @@ module snapshots {
   const ASYNC_LIMIT: int
   const TIME_LIMIT: int
 
-  import txn(TXNS = TRANSACTIONS, KEYS = DATA_KEYS, PRIMARY = PRIMARIES, WRITES = WRITE_KEYS,
+  import txn(OP_TYPES = Map(), INITIAL_PRESENT = Set(), ALLOW_CHECK_ASYNC = true,
+    TXNS = TRANSACTIONS, KEYS = DATA_KEYS, PRIMARY = PRIMARIES, MUTATIONS = WRITE_KEYS,
     MODE = MODES, PESS = Set(), SAME_REGION = true, READ_TS = 0,
     LIMIT = ASYNC_LIMIT, MAX_TS = TIME_LIMIT).* from "./txn"
 
@@ -19,13 +20,14 @@ module snapshots {
   type History = {
     started: Set[int], committing: Set[int], buffered: Set[(int, int)],
     snapshots: int -> int, commitFloor: int -> int, commitAfter: Set[(int, int)],
-    success: Set[(int, int)], unknown: Set[int],
     // (reader, successful txn, commit_ts), captured when the snapshot is acquired.
     before: Set[(int, int, int)], returned: Set[Read],
   }
   var h: History
   // Read-only views for scenarios; imported txn names are not re-exported by Quint.
   val protocolState = s
+  val successfulResults = returnedCommits
+  val observedResults = s.clientResults
   def proposedPrewriteReply(t, k, requestedAsync, requestMin) =
     prewriteOperation(t, k, requestedAsync, requestMin).reply
 
@@ -35,10 +37,10 @@ module snapshots {
     s' = { ...initialState, clock: 0, maxRead: KEYS.mapBy(_ => 0) },
     h' = { started: Set(), committing: Set(), buffered: Set(),
       snapshots: TXNS.union(READERS).mapBy(_ => 0),
-      commitFloor: TXNS.mapBy(_ => 0), commitAfter: Set(), success: Set(), unknown: Set(),
+      commitFloor: TXNS.mapBy(_ => 0), commitAfter: Set(),
       before: Set(), returned: Set() },
   }
-  def priorSuccesses(r) = h.success.map(d => (r, d._1, d._2))
+  def priorSuccesses(r) = returnedCommits.map(d => (r, d._1, d._2))
   action begin(t) = all {
     TXNS.contains(t), not(h.started.contains(t)), t > s.clock,
     s' = { ...s, clock: t },
@@ -52,7 +54,7 @@ module snapshots {
   }
   def reading(r) = h.snapshots.get(r) > 0 and not(h.committing.contains(r))
   action bufferWrite(t, k) = all {
-    h.started.contains(t), not(h.committing.contains(t)), WRITES.get(t).contains(k),
+    h.started.contains(t), not(h.committing.contains(t)), MUTATIONS.get(t).contains(k),
     s' = s,
     h' = { ...h, buffered: h.buffered.union(Set((t, k))) },
   }
@@ -75,7 +77,7 @@ module snapshots {
   // are the existing implementation abstraction, framed with this history.
   action startCommit(t) = all {
     h.started.contains(t), not(h.committing.contains(t)),
-    WRITES.get(t).forall(k => h.buffered.contains((t, k))),
+    MUTATIONS.get(t).forall(k => h.buffered.contains((t, k))),
     s' = s, h' = { ...h, committing: h.committing.union(Set(t)),
       commitAfter: h.commitAfter.union(h.snapshots.keys().map(r => h.snapshots.get(r)).filter(ts => ts > 0).map(ts => (t, ts))) },
   }
@@ -111,22 +113,27 @@ module snapshots {
   // async commit, the coordinator can return after its all-prewrite decision.
   // Neither branch reads ghost decisions to authorize client success.
   action commitOK(t, n) = all {
-    h.committing.contains(t), not(h.unknown.contains(t)), not(h.success.exists(d => d._1 == t)),
+    h.committing.contains(t),
     n > 0, has("committed", t, PRIMARY.get(t), n) or
       (s.mode.get(t) == "async" and s.candidate.get(t) == n),
-    s' = s, h' = { ...h, success: h.success.union(Set((t, n))) },
+    s' = clientResultState(t, "committed", n), h' = h,
   }
   // A missing Commit reply gives an unknown API result. It does not change
   // durable state or declare an abort; the transport layer explores the loss.
   action timeoutCommit(t) = all {
-    h.committing.contains(t), not(h.success.exists(d => d._1 == t)),
-    s' = s, h' = { ...h, unknown: h.unknown.union(Set(t)) },
+    h.committing.contains(t), s' = clientResultState(t, "unknown", 0), h' = h,
+  }
+  // Follow-up transaction-status observations may determine an earlier Unknown.
+  // Neither history compatibility nor the desired invariant gates this event.
+  action commitFailed(t) = all {
+    h.committing.contains(t), failed(t) or has("aborted", t, PRIMARY.get(t), 0),
+    s' = clientResultState(t, "aborted", 0), h' = h,
   }
   // Quantify only the inputs an action consumes. This is the same transition
   // relation without repeating each read for every possible commit timestamp.
   action snapshotStep = any {
     { nondet t = TXNS.oneOf()
-      any { begin(t), startCommit(t), timeoutCommit(t), decide(t), applyOnePC(t), query(t), abort(t),
+      any { begin(t), startCommit(t), timeoutCommit(t), commitFailed(t), decide(t), applyOnePC(t), query(t), abort(t),
         all { h.committing.contains(t), h' = h, any { fallback(t), recoverAsync(t) } } } },
     { nondet t = TXNS.oneOf()
       nondet k = KEYS.oneOf()
@@ -157,12 +164,11 @@ module snapshots {
   // is independent of numeric MVCC version selection and of the request floor.
   val commitAfterSnapshots = s.decisions.forall(d => h.commitAfter.filter(a => a._1 == d._1)
     .forall(a => d._2 > a._2))
-  val successfulCommit = h.success.forall(d => s.decisions.contains(d))
+  val successfulCommit = returnedCommits.forall(d => s.decisions.contains(d))
   val acquiredAfterSuccess = h.before.forall(b => h.snapshots.get(b._1) >= b._3)
   val freshReads = h.returned.forall(r => h.before.filter(b => b._1 == r.reader
-    and WRITES.get(b._2).contains(r.key)).forall(b => r.own or s.decisions.exists(d =>
+    and MUTATIONS.get(b._2).contains(r.key)).forall(b => r.own or s.decisions.exists(d =>
       d._1 == r.value and d._2 >= b._3 and d._2 <= h.snapshots.get(r.reader))))
-  val outcomesExclusive = h.unknown.forall(t => not(h.success.exists(d => d._1 == t)))
   val snapshotSafety = safety and snapshotValues and commitAfterSnapshots and successfulCommit and
-    acquiredAfterSuccess and freshReads and outcomesExclusive
+    acquiredAfterSuccess and freshReads
 }

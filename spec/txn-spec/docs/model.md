@@ -44,3 +44,21 @@ The main properties cover consistent and irreversible transaction outcomes, cons
 - History observed only by properties: decisions, external CommitOK, and reply validity. The protocol cannot use these to decide whether an action is enabled.
 
 `models/txn.qnt` is organized into state, helper predicates, locking/prewrite, coordinator, resolver, reads, and properties. `models/faults.qnt` adds network/process state; `models/snapshots.qnt` adds application histories. `cases/` binds finite domains and expresses concrete executions without implementing another protocol.
+
+## Operation types and recovery metadata
+
+The shared protocol now distinguishes Put from CheckNotExists through immutable
+`OP_TYPES` overrides. `MUTATIONS` names all operation keys; `dataKeys` names only
+value-writing keys. Existing profiles bind empty overrides and retain Put behavior.
+Successful checks return prewrite evidence but leave no lock or value. Initial key
+presence is separate from the default visible value. This extension is limited to
+optimistic checks and a Put primary; it does not model every mutation opcode.
+
+An async primary persists its actual `secondaries` list, and primary evidence
+carries the observed copy. Recovery uses that list, not a reconstructed global
+participant set. `clientResults` is a compact external observation history, independent of
+coordinator memory and durable rollback records. `clientResultsConsistent` and
+`clientStorageConsistent` cover repeated definitive results and storage agreement;
+Unknown is neutral. `failureAtomic` remains the abort subcase. `checkCommitValid`,
+`checkHasNoWrite`, and `checkHasNoLock` independently check operation semantics.
+See [the result contract](client-results.md). See [the exact scope](check-not-exists.md).

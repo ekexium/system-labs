@@ -19,6 +19,8 @@ from tools import bootstrap
 
 from tools.project import ROOT, fingerprints, model_files
 OUT = ROOT / "artifacts"
+# Preserve the full three-key fault product; allow more time rather than narrow its domain.
+INSTANCE_TIMEOUTS = {"checkCandidateSecondary": 900}
 QUINT = ROOT / "node_modules/.bin/quint"
 INSTANCES = {
     "cases/protocol.qnt": ["twoPC", "asyncCommit", "asyncFallback", "onePC", "oneFallback", "splitOnePC",
@@ -34,6 +36,10 @@ INSTANCES = {
     "cases/prewrite_operations.qnt": ["prewriteOwnershipInvariant"],
     "cases/prewrite_recovery.qnt": ["prewriteFaultCandidate", "prewriteDeliveryCandidate"],
     "cases/constraints.qnt": ["constraintCurrent"],
+    "cases/client_results.qnt": ["clientResultCommitted", "clientResultRecoverable", "clientResultAborted",
+                                  "clientResultConflictingWrite", "clientResultConflictingDecision"],
+    "cases/check_not_exists.qnt": ["checkCandidate", "checkCandidateSecondary", "checkCandidateValid",
+                                    "checkCurrentValid", "checkOnePC", "checkOnePCValid", "checkSplitOnePC"],
     "cases/batch_resolution.qnt": ["batchCurrent", "batchRetainQueries"],
 }
 
@@ -86,7 +92,7 @@ def verify(name, file, module, invariant="safety", mutant=False, implementation_
         argv.append("--invariant=" + invariant)
     if temporal:
         argv.append("--temporal=" + temporal)
-    code, text, result = execute(name, argv)
+    code, text, result = execute(name, argv, timeout=INSTANCE_TIMEOUTS.get(module, 300))
     if temporal:
         ok = temporal_verdict(code, text, temporal_failure)
         kind = "temporal_counterexample" if temporal_failure else "temporal_control_pass" if role == "control" else "temporal_pass"
@@ -216,6 +222,18 @@ def main():
         ]:
             data["checks"].append(verify(name, ROOT / source, module, implementation_rule=True))
             report(data)
+        # Known-answer current-rule failures use the same finite scope as the
+        # candidate. No-response validity and definite-failure consistency are
+        # separate obligations; an arbitrary checker error is never accepted.
+        for name, module, prop in (
+            ("check-current-validity", "checkCurrent", "checkCommitValid"),
+            ("check-current-result", "checkCurrent", "clientStorageConsistent"),
+            ("check-current-unknown", "checkCurrentUnknown", "checkCommitValid"),
+            ("check-current-secondary", "checkCurrentSecondary", "checkCommitValid"),
+        ):
+            data["checks"].append(verify(name, ROOT / "cases/check_not_exists.qnt", module, prop,
+                                          implementation_rule=True))
+            report(data)
         # Controls deliberately pass a weaker property while failing the actual
         # response/progress obligation. They are not positive model instances.
         contract = ROOT / "cases/constraints.qnt"
@@ -288,6 +306,16 @@ def main():
                         and batch_observation.get("cached_retry_query_primary") == 0
                         and batch_observation.get("cached_retry_check_secondaries") == 0):
                     raise RuntimeError("Missing complete cached batch-resolution caller evidence")
+                data["checks"].append(native("native-check-not-exists", "TestNativeCheckNotExistsRecovery"))
+                check_observation = json.loads((OUT / "check-not-exists.json").read_text())
+                if check_observation.get("status") != "IMPLEMENTATION_VIOLATION" or len(check_observation.get("cases", [])) != 6:
+                    raise RuntimeError("Missing complete CheckNotExists coordinator/recovery evidence")
+                data["implementation_findings"] = [
+                    {"property": "definite failure / check-only commit validity", "case": row["case"],
+                     "evidence": "artifacts/check-not-exists.json", "result": "VIOLATION"}
+                    for row in check_observation["cases"] if row.get("violation")]
+                if len(data["implementation_findings"]) != 2:
+                    raise RuntimeError("Missing empty/nonempty-secondary native counterexamples")
                 data["checks"].append(native("native-si", "TestNativeSI"))
                 data["checks"].append(native("native-si-restart-prepare", "TestNativeSIRestartPrepare"))
                 runtime["crash_and_restart"]()
@@ -306,11 +334,11 @@ def main():
                     for row in observations if not row["retry"] and row["policy"] == "SKIP_PESSIMISTIC_CHECK"
                     and not row.get("lock_conflicts_with_commit")
                     and (not row.get("request_window_open") or row.get("effective_retry"))]
-                data["implementation_findings"] = [
+                data["implementation_findings"].extend([
                     {"property": "post-commit request idempotency / compatible lock timestamp", "case": row["prefix"],
                      "evidence": "artifacts/late-after-restart.json", "result": "VIOLATION",
                      "commit_ts": row["commit_ts"], "lock_min_commit_ts": row["min_commit_ts"]}
-                    for row in observations if row.get("lock_conflicts_with_commit") and row.get("repeat_commit_expired")]
+                    for row in observations if row.get("lock_conflicts_with_commit") and row.get("repeat_commit_expired")])
             for name in ("tikv", "client-go"):
                 commit = json.loads((ROOT / "config/sources.json").read_text())["repos"][name]["commit"]
                 data["checks"].append(simple("source-baseline-" + name, [sys.executable, "-m", "tools.maintain", "scan",
